@@ -25,7 +25,8 @@ pipeline {
                              allowEmptyArchive: true
 
             // Publish Extent HTML Report
-            publishHTML(target: [
+
+  publishHTML(target: [
                 allowMissing: true,
                 alwaysLinkToLastBuild: true,
                 keepAll: true,
@@ -33,7 +34,6 @@ pipeline {
                 reportFiles: 'ExtentReport.html',
                 reportName: 'Extent Report'
             ])
-
             echo 'Reports archived and published successfully'
         }
     }
