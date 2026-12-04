@@ -7,6 +7,8 @@ public class ReportManager {
         ExtentTestManager
                 .getTest()
                 .info(message);
+
+
     }
 
     public static void pass(String message) {

@@ -26,12 +26,14 @@ public class ExtentManager {
             extent.attachReporter(sparkReporter);
 
             extent.setSystemInfo(
-                    "Framework",
-                    "Selenium Java");
+                    "ProjectName",
+                    ConfigReader.getProperty("ApplicationName"));
+
 
             extent.setSystemInfo(
-                    "Environment",
-                    "DEV");
+                    "Browser",
+                    ConfigReader.getProperty(
+                            "browser"));
 
             extent.setSystemInfo(
                     "Author",
