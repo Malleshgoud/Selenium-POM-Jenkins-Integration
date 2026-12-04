@@ -1,40 +1,55 @@
-
 pipeline {
+
     agent any
+
+    parameters {
+
+        choice(
+            name: 'browser',
+            choices: [
+                'chrome',
+                'edge',
+                'firefox'
+            ],
+            description: 'Select Browser'
+        )
+    }
 
     stages {
 
         stage('Checkout') {
+
             steps {
+
                 git branch: 'main',
                     url: 'https://github.com/Malleshgoud/Selenium-POM-Jenkins-Integration.git'
             }
         }
 
-        stage('Build') {
+        stage('Build & Test') {
+
             steps {
-                bat 'mvn clean test'
+
+                bat "mvn clean test -Dbrowser=${params.browser}"
             }
         }
     }
 
     post {
+
         always {
-            // Archive ExtentReports and screenshots
+
             archiveArtifacts artifacts: 'reports/**',
                              allowEmptyArchive: true
 
-            // Publish Extent HTML Report
-
-  publishHTML(target: [
-                allowMissing: true,
-                alwaysLinkToLastBuild: true,
-                keepAll: true,
-                reportDir: 'reports',
-                reportFiles: 'ExtentReport.html',
-                reportName: 'Extent Report'
+            publishHTML(target: [
+                    allowMissing: true,
+                    alwaysLinkToLastBuild: true,
+                    keepAll: true,
+                    reportDir: 'reports',
+                    reportFiles: 'TestExecutionReport.html',
+                    reportName: 'Automation Test Report'
             ])
-            echo 'Reports archived and published successfully'
         }
     }
 }

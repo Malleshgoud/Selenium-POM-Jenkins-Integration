@@ -23,9 +23,9 @@ public class BaseTest {
 
     @BeforeMethod
     public void setup() {
-        System.out.println("Browser Type: " + ConfigReader.getProperty("browser"));
+
           driver = DriverFactory.initializeDriver();
-        System.out.println("Browser Launched: " + ConfigReader.getProperty("browser"));
+        System.out.println("Browser Launched: " + System.getProperty("browser"));
           driver.get(ConfigReader.getProperty("url"));
         System.out.println("Navigated to URL: " + ConfigReader.getProperty("url"));
          System.out.println("Application Launched");

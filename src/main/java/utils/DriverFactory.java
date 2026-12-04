@@ -16,37 +16,14 @@ public class DriverFactory {
 
     public static WebDriver initializeDriver() {
 
-//        System.out.println("Launching Browser...");
-//
-//        WebDriverManager.chromedriver().setup();
-//
-//        driver = new ChromeDriver();
-//
-//        driver.manage().window().maximize();
-//
-//        System.out.println("Browser Opened Successfully");
-//
-//        return driver;
+        String browser =
+                System.getProperty(
+                        "browser",
+                        ConfigReader.getProperty("browser"));
 
-//        ChromeOptions options = new ChromeOptions();
-//
-//        options.addArguments("--disable-save-password-bubble");
-//
-//        options.setExperimentalOption(
-//                "excludeSwitches",
-//                new String[]{"enable-automation"});
-//
-//        options.setExperimentalOption(
-//                "prefs",
-//                java.util.Map.of(
-//                        "credentials_enable_service", false,
-//                        "profile.password_manager_enabled", false));
-//
-//        System.out.println("Launching Browser...");
-//        driver = new ChromeDriver(options);
-
-
-        String browser = ConfigReader.getProperty("browser");
+        System.out.println(
+                "Selected Browser : "
+                        + browser);
 
         switch (browser.toLowerCase()) {
             case "chrome":
