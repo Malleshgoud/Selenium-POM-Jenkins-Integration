@@ -30,6 +30,10 @@ public class CheckoutPage extends BasePage{
             String lname,
             String zip) {
         ReportManager.pass("Entering checkout information: " + fname + " " + lname + ", " + zip);
+
+        waitUtils.waitForUrlContains(
+                "checkout-step-one");
+
         driver.findElement(firstName)
                 .sendKeys(fname);
 
