@@ -2,6 +2,7 @@ package pages;
 
 import org.openqa.selenium.By;
 import org.openqa.selenium.WebDriver;
+import utils.Log;
 import utils.ReportManager;
 import utils.ScreenshotUtils;
 
@@ -46,21 +47,38 @@ public class CartPage extends BasePage{
     }
 
     public void clickCheckout() {
-        System.out.println(
-                "Checkout button count : "
-                        + driver.findElements(
-                        By.id("checkout")).size());
-        ReportManager.pass(
-                "Clicking on checkout button");
+
+        ReportManager.info(
+                "Attempting to click checkout button");
+
         waitUtils.waitForElementClickable(
                 checkoutButton);
-        driver.findElement(checkoutButton)
-                .click();
-        ReportManager.info(
-                "Clicked on checkout button");
-        ScreenshotUtils.captureAndAttachScreenshot(
-                driver,
-                "CartPage",
-                "Checkout button clicked successfully");
+
+        try {
+
+            driver.findElement(checkoutButton)
+                    .click();
+
+            Log.getLogger().info(
+                    "Normal click used");
+
+        } catch (Exception e) {
+
+            Log.getLogger().warn(
+                    "Normal click failed. Using JS click.");
+
+            javaScriptUtils.clickUsingJS(
+                    driver.findElement(
+                            checkoutButton));
+        }
+
+        ScreenshotUtils
+                .captureAndAttachScreenshot(
+                        driver,
+                        "CheckoutClick",
+                        "Checkout button clicked");
+
+        ReportManager.pass(
+                "Checkout button clicked");
     }
 }
