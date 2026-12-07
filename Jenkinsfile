@@ -41,7 +41,6 @@ pipeline {
 
            archiveArtifacts artifacts: 'reports/**,screenshots/**,logs/**',
                             allowEmptyArchive: true
-
             publishHTML(target: [
                     allowMissing: true,
                     alwaysLinkToLastBuild: true,
