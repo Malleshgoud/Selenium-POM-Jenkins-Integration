@@ -1,0 +1,46 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<Configuration status="WARN">
+
+    <Properties>
+
+        <Property name="LOG_FILE">
+            logs/Automation.log
+        </Property>
+
+    </Properties>
+
+    <Appenders>
+
+        <Console name="Console">
+
+            <PatternLayout
+                    pattern="%d{yyyy-MM-dd HH:mm:ss} %-5p - %m%n"/>
+
+        </Console>
+
+
+        <File name="FileAppender"
+              fileName="${LOG_FILE}"
+              append="false">
+
+            <PatternLayout
+                    pattern="%d{yyyy-MM-dd HH:mm:ss} %-5p - %m%n"/>
+
+        </File>
+
+    </Appenders>
+
+    <Loggers>
+
+        <Root level="info">
+
+            <AppenderRef ref="Console"/>
+
+            <AppenderRef ref="FileAppender"/>
+
+        </Root>
+
+    </Loggers>
+
+</Configuration>

@@ -2,14 +2,12 @@ package tests;
 
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.remote.RemoteWebDriver;
-import org.testng.Assert;
 import org.testng.annotations.Test;
-import pages.*;
 import utils.ConfigReader;
 import utils.DriverFactory;
-import utils.ReportManager;
+import utils.Log;
 
-public class BrowserLaunchTest extends BaseTest{
+public class DebugPurposeTest extends BaseTest{
 
 
     @Test
@@ -17,6 +15,15 @@ public class BrowserLaunchTest extends BaseTest{
 
         WebDriver driver =
                 DriverFactory.initializeDriver();
+
+        String browser =
+                System.getProperty(
+                        "browser",
+                        ConfigReader.getProperty("browser"));
+
+        Log.getLogger().info(
+                "Browser Launched: "
+                        + browser);
 
         System.out.println(
                 "Browser Name : "

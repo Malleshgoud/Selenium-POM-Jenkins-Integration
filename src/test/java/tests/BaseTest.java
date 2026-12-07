@@ -4,10 +4,7 @@ import org.openqa.selenium.WebDriver;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.BeforeSuite;
-import utils.ConfigReader;
-import utils.DriverFactory;
-import utils.ReportManager;
-import utils.ScreenshotUtils;
+import utils.*;
 
 public class BaseTest {
 
@@ -25,6 +22,8 @@ public class BaseTest {
     public void setup() {
 
           driver = DriverFactory.initializeDriver();
+        Log.getLogger().info(
+                "Browser Launched: " + System.getProperty("browser"));
         System.out.println("Browser Launched: " + System.getProperty("browser"));
           driver.get(ConfigReader.getProperty("url"));
         System.out.println("Navigated to URL: " + ConfigReader.getProperty("url"));
