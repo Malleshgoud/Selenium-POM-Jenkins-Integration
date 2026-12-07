@@ -12,9 +12,8 @@ public class ExtentManager {
         if(extent == null) {
 
             ExtentSparkReporter sparkReporter =
-                    new ExtentSparkReporter(
-                            "reports/ExtentReport.html");
-
+            new ExtentSparkReporter(
+                    "reports/TestExecutionReport.html");
             sparkReporter.config().setDocumentTitle(
                     "Extent Report");
 
