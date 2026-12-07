@@ -16,7 +16,7 @@ public class ExtentManager {
                             "reports/ExtentReport.html");
 
             sparkReporter.config().setDocumentTitle(
-                    "Automation Execution Report");
+                    "Extent Report");
 
             sparkReporter.config().setReportName(
                     "SauceDemo Framework Report");
