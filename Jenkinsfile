@@ -39,8 +39,8 @@ pipeline {
 
         always {
 
-            archiveArtifacts artifacts: 'reports/**',
-                             allowEmptyArchive: true
+           archiveArtifacts artifacts: 'reports/**,screenshots/**,logs/**',
+                            allowEmptyArchive: true
 
             publishHTML(target: [
                     allowMissing: true,
