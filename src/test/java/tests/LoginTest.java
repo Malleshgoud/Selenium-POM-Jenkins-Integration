@@ -1,19 +1,23 @@
 package tests;
 
+import listeners.RetryAnalyzer;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.remote.RemoteWebDriver;
 import org.testng.Assert;
 import org.testng.annotations.*;
 
 import pages.*;
+import testdata.TestDataProvider;
 import utils.*;
 
 import java.io.FileNotFoundException;
 
 public class LoginTest extends BaseTest{
 
-    @Test
-    public void verifyEndToEndPurchase() throws InterruptedException {
+    @Test(dataProvider = "loginData",
+            dataProviderClass =
+                    TestDataProvider.class, retryAnalyzer = RetryAnalyzer.class)
+    public void verifyEndToEndPurchase(String username,String password) throws InterruptedException {
 
         LoginPage loginPage = new LoginPage(driver);
         ProductsPage productsPage = new ProductsPage(driver);
@@ -23,9 +27,10 @@ public class LoginTest extends BaseTest{
         LogoutPage logoutpage=new LogoutPage(driver);
 
         ReportManager.info("Starting end-to-end purchase test");
-        String username = ConfigReader.getProperty("username");
-        String password = ConfigReader.getProperty("password");
+       // String username = ConfigReader.getProperty("username");
+        //String password = ConfigReader.getProperty("password");
         ReportManager.info("Login into Application");
+
         loginPage.login(
                 username, password);
         Log.getLogger().info(

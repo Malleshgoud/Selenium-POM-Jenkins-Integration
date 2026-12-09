@@ -1,7 +1,9 @@
 package tests;
 
+import listeners.RetryAnalyzer;
 import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.remote.RemoteWebDriver;
+import org.testng.Assert;
 import org.testng.annotations.Test;
 import utils.ConfigReader;
 import utils.DriverFactory;
@@ -21,9 +23,7 @@ public class DebugPurposeTest extends BaseTest{
                         "browser",
                         ConfigReader.getProperty("browser"));
 
-        Log.getLogger().info(
-                "Browser Launched: "
-                        + browser);
+
 
         System.out.println(
                 "Browser Name : "
@@ -34,5 +34,31 @@ public class DebugPurposeTest extends BaseTest{
         driver.quit();
     }
 
+//    @Test(retryAnalyzer = RetryAnalyzer.class)
+//    public void verifyRetryAnalyzer() {
+//
+//        Assert.fail(
+//                "Testing Retry Analyzer");
+//    }
 
+    /*
+    no need to add retryAnalyser in @test becuase we added IAnnotationTransformer in testng.xml file which will automatically apply retryAnalyzer to all the test methods in the project. So we can remove the retryAnalyzer from @test annotation.
+     */
+    private static int executionCount = 0;
+
+    @Test
+    public void verifyRetryAnalyzer() {
+
+        executionCount++;
+
+        System.out.println(
+                "Execution Count : "
+                        + executionCount);
+
+        if (executionCount < 3) {
+
+            Assert.fail(
+                    "Intentional Failure");
+        }
+    }
 }
