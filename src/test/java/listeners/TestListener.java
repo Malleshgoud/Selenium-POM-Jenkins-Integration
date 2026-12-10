@@ -4,6 +4,7 @@ import com.aventstack.extentreports.*;
 import org.testng.ITestListener;
 import org.testng.ITestResult;
 import tests.BaseTest;
+import utils.DriverFactory;
 import utils.ExtentManager;
 import utils.ExtentTestManager;
 import utils.ScreenshotUtils;
@@ -43,7 +44,7 @@ public class TestListener implements ITestListener {
 
         String screenshotPath =
                 ScreenshotUtils.captureScreenshot(
-                        BaseTest.getDriver(),
+                        DriverFactory.getDriver(),
                         result.getName());
 
         test.fail(

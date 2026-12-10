@@ -17,14 +17,15 @@ public class LoginTest extends BaseTest{
     @Test(dataProvider = "loginData",
             dataProviderClass =
                     TestDataProvider.class, retryAnalyzer = RetryAnalyzer.class)
+
     public void verifyEndToEndPurchase(String username,String password) throws InterruptedException {
 
-        LoginPage loginPage = new LoginPage(driver);
-        ProductsPage productsPage = new ProductsPage(driver);
-        CartPage cartPage = new CartPage(driver);
-        CheckoutPage checkoutPage = new CheckoutPage(driver);
-        CheckoutCompletePage checkoutCompletePage = new CheckoutCompletePage(driver);
-        LogoutPage logoutpage=new LogoutPage(driver);
+        LoginPage loginPage = new LoginPage(DriverFactory.getDriver());
+        ProductsPage productsPage = new ProductsPage(DriverFactory.getDriver());
+        CartPage cartPage = new CartPage(DriverFactory.getDriver());
+        CheckoutPage checkoutPage = new CheckoutPage(DriverFactory.getDriver());
+        CheckoutCompletePage checkoutCompletePage = new CheckoutCompletePage(DriverFactory.getDriver());
+        LogoutPage logoutpage=new LogoutPage(DriverFactory.getDriver());
 
         ReportManager.info("Starting end-to-end purchase test");
        // String username = ConfigReader.getProperty("username");

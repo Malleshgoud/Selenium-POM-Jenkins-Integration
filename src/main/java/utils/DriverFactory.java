@@ -13,7 +13,18 @@ import java.util.Map;
 
 public class DriverFactory {
 
-    public static WebDriver driver;
+    //public static WebDriver driver;
+
+    //thread localle variable to store WebDriver instance for each thread
+    private static ThreadLocal<WebDriver> driver=new ThreadLocal<>();
+
+    public static WebDriver getDriver() {
+        return driver.get();
+    }
+
+    public static void setDriver(WebDriver driverInstance) {
+        driver.set(driverInstance);
+    }
 
     public static WebDriver initializeDriver() {
 
@@ -40,7 +51,8 @@ public class DriverFactory {
                 prefs.put("profile.password_manager_enabled", false);
 
                 options.setExperimentalOption("prefs", prefs);
-                driver = new ChromeDriver();
+               // driver = new ChromeDriver();
+                driver.set(new ChromeDriver(options));
                 break;
 
             case "edge":
@@ -49,19 +61,20 @@ public class DriverFactory {
                         new EdgeOptions();
 
 
-                edgeoptions.addArguments("--headless=new");
+                //edgeoptions.addArguments("--headless=new");
                 edgeoptions.addArguments("--disable-gpu");
                 edgeoptions.addArguments("--window-size=1920,1080");
 
-                driver =
-                        new EdgeDriver(edgeoptions);
+                //driver = new EdgeDriver(edgeoptions);
+                driver.set(new EdgeDriver(edgeoptions));
 
                 break;
 
             case "firefox":
 
-                driver =
-                        new FirefoxDriver();
+               // driver = new FirefoxDriver();
+                driver.set(new FirefoxDriver());
+
 
                 break;
 
@@ -73,9 +86,17 @@ public class DriverFactory {
         }
         System.out.println("Launching Browser....."+browser);
 
-        driver.manage().window().maximize();
-        return driver;
+        driver.get().manage().window().maximize();
+       // return driver;
+        return driver.get();
     }
+    public static void quitDriver() {
 
+        if(driver.get() != null) {
+
+            driver.get().quit();
+            driver.remove();
+        }
+    }
 
 }
