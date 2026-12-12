@@ -36,10 +36,10 @@ public class CheckoutPage extends BasePage{
 
         driver.findElement(firstName)
                 .sendKeys(fname);
-
+        waitUtils.waitForSeconds(2);
         driver.findElement(lastName)
                 .sendKeys(lname);
-
+        waitUtils.waitForSeconds(2);
         driver.findElement(postalCode)
                 .sendKeys(zip);
         ReportManager.pass("Entered checkout information successfully");

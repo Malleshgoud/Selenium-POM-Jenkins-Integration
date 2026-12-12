@@ -5,11 +5,12 @@ import org.openqa.selenium.WebDriver;
 import org.openqa.selenium.remote.RemoteWebDriver;
 import org.testng.Assert;
 import org.testng.annotations.Test;
+import testdataProvider.TestDataProvider;
 import utils.ConfigReader;
 import utils.DriverFactory;
 import utils.Log;
 
-public class DebugPurposeTest extends BaseTest{
+public class DebugPurposeTest  extends BaseTest{
 
 
     @Test
@@ -34,13 +35,6 @@ public class DebugPurposeTest extends BaseTest{
         driver.quit();
     }
 
-//    @Test(retryAnalyzer = RetryAnalyzer.class)
-//    public void verifyRetryAnalyzer() {
-//
-//        Assert.fail(
-//                "Testing Retry Analyzer");
-//    }
-
     /*
     no need to add retryAnalyser in @test becuase we added IAnnotationTransformer in testng.xml file which will automatically apply retryAnalyzer to all the test methods in the project. So we can remove the retryAnalyzer from @test annotation.
      */
@@ -60,5 +54,19 @@ public class DebugPurposeTest extends BaseTest{
             Assert.fail(
                     "Intentional Failure");
         }
+    }
+
+    @Test(
+            dataProvider = "loginData",
+            dataProviderClass =
+                    TestDataProvider.class)
+    public void verifyLogin(
+            String username,
+            String password) {
+
+        System.out.println(
+                "Executing for : "
+                        + username);
+
     }
 }

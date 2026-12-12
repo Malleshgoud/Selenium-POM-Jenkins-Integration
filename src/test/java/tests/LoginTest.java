@@ -1,21 +1,16 @@
 package tests;
 
 import listeners.RetryAnalyzer;
-import org.openqa.selenium.WebDriver;
-import org.openqa.selenium.remote.RemoteWebDriver;
 import org.testng.Assert;
 import org.testng.annotations.*;
 
 import pages.*;
-import testdata.TestDataProvider;
+import testdataProvider.TestDataProvider;
 import utils.*;
-
-import java.io.FileNotFoundException;
 
 public class LoginTest extends BaseTest{
 
-    @Test(dataProvider = "loginData",
-            dataProviderClass =
+    @Test(dataProvider = "loginData", dataProviderClass =
                     TestDataProvider.class, retryAnalyzer = RetryAnalyzer.class)
 
     public void verifyEndToEndPurchase(String username,String password) throws InterruptedException {
@@ -31,7 +26,9 @@ public class LoginTest extends BaseTest{
        // String username = ConfigReader.getProperty("username");
         //String password = ConfigReader.getProperty("password");
         ReportManager.info("Login into Application");
-
+        System.out.println(
+                "Executing for : "
+                        + username);
         loginPage.login(
                 username, password);
         Log.getLogger().info(

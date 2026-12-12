@@ -4,7 +4,7 @@ import listeners.RetryAnalyzer;
 import org.testng.Assert;
 import org.testng.annotations.Test;
 import pages.*;
-import testdata.TestDataProvider;
+import testdataProvider.TestDataProvider;
 import utils.DriverFactory;
 import utils.Log;
 import utils.ReportManager;

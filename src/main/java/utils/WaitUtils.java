@@ -58,4 +58,19 @@ public class WaitUtils {
                 ExpectedConditions
                         .titleContains(title));
     }
+    public void waitForSeconds(int seconds) {
+
+        try {
+
+            Thread.sleep(seconds * 1000L);
+
+        } catch (InterruptedException e) {
+
+            Thread.currentThread().interrupt();
+
+            throw new RuntimeException(
+                    "Thread interrupted while waiting",
+                    e);
+        }
+    }
 }
