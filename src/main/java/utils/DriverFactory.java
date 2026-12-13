@@ -8,7 +8,9 @@ import org.openqa.selenium.edge.EdgeDriver;
 import org.openqa.selenium.edge.EdgeOptions;
 import org.openqa.selenium.firefox.FirefoxDriver;
 
+import java.util.Arrays;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 public class DriverFactory {
@@ -36,7 +38,7 @@ public class DriverFactory {
         System.out.println(
                 "Selected Browser : "
                         + browser);
-
+        validateBrowser(browser);
         switch (browser.toLowerCase()) {
             case "chrome":
                 ChromeOptions options = new ChromeOptions();
@@ -96,6 +98,39 @@ public class DriverFactory {
 
             driver.get().quit();
             driver.remove();
+        }
+    }
+    private static void validateBrowser(
+            String browser) {
+
+        List<String> validBrowsers =
+                Arrays.asList(
+                        "chrome",
+                        "edge",
+                        "firefox");
+
+        if (!validBrowsers.contains(
+                browser.toLowerCase())) {
+
+            System.err.println(
+                    "\n========================================");
+
+            System.err.println(
+                    "Invalid Browser : "
+                            + browser);
+
+            System.err.println(
+                    "Supported Browsers :");
+
+            validBrowsers.forEach(
+                    System.err::println);
+
+            System.err.println(
+                    "========================================\n");
+
+            throw new IllegalArgumentException(
+                    "Invalid Browser : "
+                            + browser);
         }
     }
 
