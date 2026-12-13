@@ -1,29 +1,132 @@
 package utils;
 
 import java.io.FileInputStream;
-import java.io.FileNotFoundException;
 import java.io.IOException;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Properties;
 
 public class ConfigReader {
-    private static Properties properties;
 
-    // Static block runs once when the class is first loaded into memory
+    private static final Properties commonProps =
+            new Properties();
+
+    private static final Properties envProps =
+            new Properties();
+
     static {
+
         try {
-            String path = "src/test/resources/config.properties";
-            FileInputStream input = new FileInputStream(path);
-            properties = new Properties();
-            properties.load(input);
-            input.close();
+
+            loadProperties();
+
         } catch (IOException e) {
-            e.printStackTrace();
-            throw new RuntimeException("Failed to load config.properties file.");
+
+            throw new RuntimeException(
+                    "Unable to load property files",
+                    e);
         }
     }
 
-    // Public static method accessible from any class
-    public static String getProperty(String key) {
-        return properties.getProperty(key);
+    private static void loadProperties()
+            throws IOException {
+
+        commonProps.load(
+                new FileInputStream(
+                        "src/test/resources/config.properties"));
+
+        String env =
+                System.getProperty(
+                        "env",
+                        "qa");
+
+        env = env.toLowerCase();
+
+        validateEnvironment(env);
+
+        List<String> validEnvironments =
+                Arrays.asList(
+                        "qa",
+                        "uat",
+                        "prod");
+
+        if (!validEnvironments.contains(env)) {
+
+            throw new IllegalArgumentException(
+                    "Invalid environment : "
+                            + env
+                            + "\nSupported environments are : "
+                            + validEnvironments);
+        }
+
+        envProps.load(
+                new FileInputStream(
+                        "src/test/resources/"
+                                + env
+                                + ".properties"));
+
+        System.out.println(
+                "Environment Loaded : "
+                        + env.toUpperCase());
     }
+
+    public static String getProperty(
+            String key) {
+
+        String value =
+                envProps.getProperty(key);
+
+        if (value != null
+                && !value.trim().isEmpty()) {
+
+            return value;
+        }
+
+        value =
+                commonProps.getProperty(key);
+
+        if (value != null
+                && !value.trim().isEmpty()) {
+
+            return value;
+        }
+
+        throw new RuntimeException(
+                "Property not found : "
+                        + key);
+    }
+    private static void validateEnvironment(
+            String env) {
+
+        List<String> validEnvironments =
+                Arrays.asList(
+                        "qa",
+                        "uat",
+                        "prod");
+
+        if (!validEnvironments.contains(
+                env.toLowerCase())) {
+
+            System.err.println(
+                    "\n========================================");
+
+            System.err.println(
+                    "Invalid Environment : "
+                            + env);
+
+            System.err.println(
+                    "Supported Environments :");
+
+            validEnvironments.forEach(
+                    System.err::println);
+
+            System.err.println(
+                    "========================================\n");
+
+            throw new IllegalArgumentException(
+                    "Invalid Environment : "
+                            + env);
+        }
+    }
+
 }
