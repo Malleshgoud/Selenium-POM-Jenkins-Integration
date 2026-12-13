@@ -5,13 +5,23 @@ pipeline {
     parameters {
 
         choice(
-            name: 'browser',
-            choices: [
-                'chrome',
-                'edge',
-                'firefox'
-            ],
-            description: 'Select Browser'
+                name: 'ENVIRONMENT',
+                choices: [
+                        'qa',
+                        'uat',
+                        'prod'
+                ],
+                description: 'Select Environment'
+        )
+
+        choice(
+                name: 'BROWSER',
+                choices: [
+                        'chrome',
+                        'edge',
+                        'firefox'
+                ],
+                description: 'Select Browser'
         )
     }
 
@@ -30,7 +40,11 @@ pipeline {
 
             steps {
 
-                bat "mvn clean test -Dbrowser=${params.browser}"
+                bat """
+                mvn clean test ^
+                -Denv=${params.ENVIRONMENT} ^
+                -Dbrowser=${params.BROWSER}
+                """
             }
         }
     }
@@ -39,8 +53,10 @@ pipeline {
 
         always {
 
-           archiveArtifacts artifacts: 'reports/**,screenshots/**,logs/**',
-                            allowEmptyArchive: true
+            archiveArtifacts(
+                    artifacts: 'reports/**,screenshots/**,logs/**',
+                    allowEmptyArchive: true)
+
             publishHTML(target: [
                     allowMissing: true,
                     alwaysLinkToLastBuild: true,

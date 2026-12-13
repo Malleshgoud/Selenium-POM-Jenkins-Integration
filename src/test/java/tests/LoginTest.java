@@ -10,8 +10,10 @@ import utils.*;
 
 public class LoginTest extends BaseTest{
 
-    @Test(dataProvider = "loginData", dataProviderClass =
-                    TestDataProvider.class, retryAnalyzer = RetryAnalyzer.class)
+    @Test(
+            dataProvider = "loginData",
+            dataProviderClass = TestDataProvider.class
+    )
 
     public void verifyEndToEndPurchase(String username,String password) throws InterruptedException {
 
