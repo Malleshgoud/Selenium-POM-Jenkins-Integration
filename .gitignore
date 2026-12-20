@@ -41,3 +41,10 @@ build/
 reports/
 screenshots/
 target/
+.git
+.idea
+target
+reports
+screenshots
+logs
+*.iml

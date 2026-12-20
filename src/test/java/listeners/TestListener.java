@@ -1,78 +1,252 @@
 package listeners;
 
-import com.aventstack.extentreports.*;
+import com.aventstack.extentreports.ExtentReports;
+import com.aventstack.extentreports.ExtentTest;
+import com.aventstack.extentreports.MediaEntityBuilder;
+
+import org.testng.IConfigurationListener;
+import org.testng.ITestContext;
 import org.testng.ITestListener;
 import org.testng.ITestResult;
-import tests.BaseTest;
+
 import utils.DriverFactory;
 import utils.ExtentManager;
 import utils.ExtentTestManager;
 import utils.ScreenshotUtils;
-import com.aventstack.extentreports.MediaEntityBuilder;
 
-public class TestListener implements ITestListener {
+public class TestListener
+        implements ITestListener, IConfigurationListener {
 
-    private static ExtentReports extent =
+    /*
+     * One ExtentReports instance for the reporting lifecycle.
+     *
+     * Individual ExtentTest objects are managed through
+     * ExtentTestManager, which should use ThreadLocal.
+     */
+    private static final ExtentReports extent =
             ExtentManager.getInstance();
 
-    private static ExtentTest test;
 
+    /*
+     * Create an ExtentTest for the current execution thread.
+     */
+    private ExtentTest createTest(String testName) {
+
+        ExtentTest extentTest;
+
+        synchronized (extent) {
+            extentTest = extent.createTest(testName);
+        }
+
+        ExtentTestManager.setTest(extentTest);
+
+        return extentTest;
+    }
+
+
+    /*
+     * Retrieve the current thread's ExtentTest.
+     *
+     * If reporting was not initialized, create an entry
+     * rather than throwing another NullPointerException.
+     */
+    private ExtentTest getOrCreateTest(String testName) {
+
+        ExtentTest extentTest =
+                ExtentTestManager.getTest();
+
+        if (extentTest == null) {
+
+            System.err.println(
+                    "ExtentTest was NULL for: " + testName
+            );
+
+            extentTest = createTest(testName);
+        }
+
+        return extentTest;
+    }
+
+
+    /*
+     * TEST START
+     *
+     * Create a separate report entry for each test.
+     */
     @Override
     public void onTestStart(ITestResult result) {
 
-        test = extent.createTest(
-                result.getMethod().getMethodName());
-
-        ExtentTestManager.setTest(test);
-    }
-
-    @Override
-    public void onTestSuccess(
-            ITestResult result) {
-
-        test.pass(
-                "Test Passed");
+        createTest(result.getName());
 
         System.out.println(
-                "PASSED : "
-                        + result.getName());
+                "STARTED : " + result.getName()
+        );
     }
 
-    @Override
-    public void onTestFailure(
-            ITestResult result) {
 
+    /*
+     * TEST SUCCESS
+     */
+    @Override
+    public void onTestSuccess(ITestResult result) {
+
+        ExtentTest test =
+                getOrCreateTest(result.getName());
+
+        test.pass("Test Passed");
+
+        System.out.println(
+                "PASSED : " + result.getName()
+        );
+    }
+
+
+    /*
+     * TEST FAILURE
+     *
+     * 1. Preserve the original exception.
+     * 2. Record failure in Extent Report.
+     * 3. Capture screenshot only if WebDriver exists.
+     */
+    @Override
+    public void onTestFailure(ITestResult result) {
+
+        System.err.println(
+                "FAILED : " + result.getName()
+        );
+
+        Throwable failure = result.getThrowable();
+
+        // Print the original failure before reporting
+        if (failure != null) {
+            failure.printStackTrace();
+        }
+
+        ExtentTest test =
+                getOrCreateTest(result.getName());
+
+        if (failure != null) {
+            test.fail(failure);
+        } else {
+            test.fail("Test failed without an exception");
+        }
+
+        // Capture screenshot from the current thread's driver
         String screenshotPath =
                 ScreenshotUtils.captureScreenshot(
                         DriverFactory.getDriver(),
-                        result.getName());
+                        result.getName()
+                );
 
-        test.fail(
-                result.getThrowable());
+        // Attach screenshot only when available
+        if (screenshotPath != null) {
 
-        try {
+            try {
 
-            test.fail(
-                    "Screenshot",
-                    MediaEntityBuilder
-                            .createScreenCaptureFromPath(
-                                    screenshotPath)
-                            .build());
+                test.fail(
+                        "Failure Screenshot",
+                        MediaEntityBuilder
+                                .createScreenCaptureFromPath(
+                                        screenshotPath
+                                )
+                                .build()
+                );
 
-        } catch (Exception e) {
+            } catch (Exception e) {
 
-            e.printStackTrace();
+                System.err.println(
+                        "Screenshot attachment failed: "
+                                + e.getMessage()
+                );
+            }
+
+        } else {
+
+            test.info(
+                    "Screenshot unavailable because WebDriver "
+                            + "was not initialized or capture failed."
+            );
+        }
+    }
+
+
+    /*
+     * TEST SKIPPED
+     */
+    @Override
+    public void onTestSkipped(ITestResult result) {
+
+        ExtentTest test =
+                getOrCreateTest(result.getName());
+
+        if (result.getThrowable() != null) {
+
+            test.skip(result.getThrowable());
+
+        } else {
+
+            test.skip("Test Skipped");
         }
 
         System.out.println(
-                "FAILED : "
-                        + result.getName());
+                "SKIPPED : " + result.getName()
+        );
     }
 
-    @Override
-    public void onFinish(
-            org.testng.ITestContext context) {
 
-        extent.flush();
+    /*
+     * CONFIGURATION FAILURE
+     *
+     * Important for Docker troubleshooting.
+     *
+     * If @BeforeSuite, @BeforeClass or @BeforeMethod fails,
+     * print the original exception.
+     *
+     * This helps identify the cause when no tests execute.
+     */
+    @Override
+    public void onConfigurationFailure(
+            ITestResult result) {
+
+        System.err.println(
+                "CONFIGURATION FAILED : "
+                        + result.getName()
+        );
+
+        Throwable failure = result.getThrowable();
+
+        if (failure != null) {
+
+            failure.printStackTrace();
+
+        }
+
+        ExtentTest test = createTest(
+                "Configuration Failure: " + result.getName()
+        );
+
+        if (failure != null) {
+            test.fail(failure);
+        } else {
+            test.fail("Configuration failed without an exception");
+        }
+    }
+
+
+    /*
+     * FLUSH EXTENT REPORT
+     *
+     * Writes the test information to the HTML report.
+     */
+    @Override
+    public void onFinish(ITestContext context) {
+
+        synchronized (extent) {
+            extent.flush();
+        }
+
+        System.out.println(
+                "Extent Report Generated"
+        );
     }
 }

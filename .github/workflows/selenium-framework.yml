@@ -7,7 +7,6 @@ on:
 
   workflow_dispatch:
     inputs:
-
       environment:
         description: 'Select Test Environment'
         required: true

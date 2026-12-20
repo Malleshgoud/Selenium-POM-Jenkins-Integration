@@ -3,15 +3,15 @@ package utils;
 import org.apache.poi.ss.usermodel.*;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 
-import java.io.FileInputStream;
 import java.io.IOException;
+import java.io.InputStream;
 import java.util.ArrayList;
 import java.util.List;
 
 public class ExcelUtils {
 
     private static final String TEST_DATA_PATH =
-            "src/test/resources/testdata/TestData.xlsx";
+            "testData/TestData.xlsx";
 
     public static Object[][] getTestData(
             String sheetName) {
@@ -19,30 +19,70 @@ public class ExcelUtils {
         List<Object[]> dataList =
                 new ArrayList<>();
 
-        try (FileInputStream fis =
-                     new FileInputStream(
-                             TEST_DATA_PATH);
+        InputStream inputStream =
+                ExcelUtils.class
+                        .getClassLoader()
+                        .getResourceAsStream(
+                                TEST_DATA_PATH);
 
+        if (inputStream == null) {
+
+            throw new RuntimeException(
+                    "Excel file not found in classpath: "
+                            + TEST_DATA_PATH
+            );
+        }
+
+        try (InputStream fis = inputStream;
              Workbook workbook =
                      new XSSFWorkbook(fis)) {
 
             Sheet sheet =
                     workbook.getSheet(sheetName);
 
+            if (sheet == null) {
+
+                throw new IllegalArgumentException(
+                        "Excel sheet not found: "
+                                + sheetName
+                );
+            }
+
             int lastRow =
                     sheet.getLastRowNum();
 
+            Row headerRow =
+                    sheet.getRow(0);
+
+            if (headerRow == null) {
+
+                throw new IllegalStateException(
+                        "Excel header row is missing: "
+                                + sheetName
+                );
+            }
+
             int columnCount =
-                    sheet.getRow(0)
-                            .getPhysicalNumberOfCells();
+                    headerRow.getLastCellNum();
+
+            if (columnCount <= 0) {
+
+                throw new IllegalStateException(
+                        "No columns found in: "
+                                + sheetName
+                );
+            }
+
+            DataFormatter formatter =
+                    new DataFormatter();
 
             System.out.println(
-                    "Sheet Name : "
-                            + sheetName);
+                    "Sheet Name : " + sheetName
+            );
 
             System.out.println(
-                    "Last Row : "
-                            + lastRow);
+                    "Last Row : " + lastRow
+            );
 
             for (int i = 1;
                  i <= lastRow;
@@ -59,10 +99,8 @@ public class ExcelUtils {
                         row.getCell(0);
 
                 if (firstCell == null
-                        || firstCell
-                        .toString()
-                        .trim()
-                        .isEmpty()) {
+                        || formatter.formatCellValue(firstCell)
+                        .trim().isEmpty()) {
 
                     continue;
                 }
@@ -80,43 +118,41 @@ public class ExcelUtils {
                     rowData[j] =
                             cell == null
                                     ? ""
-                                    : cell.toString().trim();
+                                    : formatter
+                                    .formatCellValue(cell)
+                                    .trim();
                 }
 
                 dataList.add(rowData);
 
                 System.out.println(
-                        "Reading Row : "
-                                + i);
+                        "Reading Row : " + i
+                );
             }
 
         } catch (IOException e) {
 
             throw new RuntimeException(
-                    "Unable to read Excel file",
-                    e);
+                    "Unable to read Excel file: "
+                            + TEST_DATA_PATH,
+                    e
+            );
         }
 
         Object[][] data =
-                new Object[dataList.size()][];
-
-        for (int i = 0;
-             i < dataList.size();
-             i++) {
-
-            data[i] =
-                    dataList.get(i);
-        }
+                dataList.toArray(new Object[0][]);
 
         System.out.println(
-                "Rows Count : "
-                        + data.length);
+                "Rows Count : " + data.length
+        );
 
         Log.getLogger().info(
                 "Loaded "
                         + data.length
                         + " rows from "
-                        + sheetName);
+                        + sheetName
+        );
+
         return data;
     }
 }

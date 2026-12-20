@@ -1,0 +1,66 @@
+services:
+
+  # ============================================
+  # Selenium Grid Chrome Container
+  # ============================================
+  chrome:
+
+    image: selenium/standalone-chrome:4.54.0-20261124
+
+    shm_size: "2gb"
+
+    ports:
+      # Selenium Grid dashboard
+      - "127.0.0.1:4444:4444"
+
+      # Browser viewing through noVNC
+      - "127.0.0.1:7900:7900"
+
+    environment:
+      SE_NODE_MAX_SESSIONS: "1"
+
+    # Check that Selenium Grid is ready
+    healthcheck:
+      test: "curl -fsS http://localhost:4444/status | grep -q '\"ready\":[[:space:]]*true'"
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 20s
+
+
+  # ============================================
+  # Maven + TestNG Automation Container
+  # ============================================
+  selenium-tests:
+
+    build:
+      context: .
+      dockerfile: Dockerfile
+
+    image: selenium-automation:v1
+
+    # Start tests only after Selenium Grid is ready
+    depends_on:
+      chrome:
+        condition: service_healthy
+
+    environment:
+      TEST_ENV: ${TEST_ENV:-qa}
+      TEST_BROWSER: ${TEST_BROWSER:-chrome}
+
+    # Execute Maven tests using RemoteWebDriver
+    command:
+      - sh
+      - -c
+      - >
+        mvn clean test
+        -Denv=$$TEST_ENV
+        -Dbrowser=$$TEST_BROWSER
+        -Dremote=true
+        -Dgrid.url=http://chrome:4444
+
+    # Preserve automation reports on Windows
+    volumes:
+      - ./reports:/app/reports
+      - ./screenshots:/app/screenshots
+      - ./logs:/app/logs
