@@ -1,0 +1,127 @@
+pipeline {
+
+    agent any
+
+    options {
+        disableConcurrentBuilds()
+        timestamps()
+    }
+
+    parameters {
+
+        choice(
+            name: 'ENVIRONMENT',
+            choices: ['qa', 'uat'],
+            description: 'Select Test Environment'
+        )
+
+        choice(
+            name: 'BROWSER',
+            choices: ['chrome'],
+            description: 'Select Docker Browser'
+        )
+    }
+
+    stages {
+
+        stage('Checkout') {
+
+            steps {
+
+                git branch: 'main',
+                    url: 'https://github.com/Malleshgoud/Selenium-POM-Jenkins-Integration.git'
+            }
+        }
+
+        stage('Verify Docker') {
+
+            steps {
+
+                bat 'docker --version'
+
+                bat 'docker compose version'
+
+                bat 'docker info'
+            }
+        }
+
+        stage('Build Docker Image') {
+
+            steps {
+
+                bat 'docker compose build selenium-tests'
+            }
+        }
+
+        stage('Execute Docker Selenium Tests') {
+
+            steps {
+
+                withEnv([
+                    "TEST_ENV=${params.ENVIRONMENT}",
+                    "TEST_BROWSER=${params.BROWSER}"
+                ]) {
+
+                    bat '''
+                        docker compose up --abort-on-container-exit --exit-code-from selenium-tests
+                    '''
+                }
+            }
+        }
+    }
+
+    post {
+
+        always {
+
+            script {
+
+                try {
+
+                    echo 'Collecting TestNG Results'
+
+                    bat(
+                        returnStatus: true,
+                        script: 'if not exist "jenkins-test-results" mkdir "jenkins-test-results"'
+                    )
+
+                    bat(
+                        returnStatus: true,
+                        script: 'docker compose cp selenium-tests:/app/target/surefire-reports/. jenkins-test-results'
+                    )
+
+                    junit(
+                        testResults: 'jenkins-test-results/TEST-*.xml',
+                        allowEmptyResults: true
+                    )
+
+                    echo 'Archiving Extent Reports'
+
+                    archiveArtifacts(
+                        artifacts: 'reports/**/*',
+                        allowEmptyArchive: true,
+                        fingerprint: true
+                    )
+
+                    publishHTML(target: [
+                        allowMissing: true,
+                        alwaysLinkToLastBuild: true,
+                        keepAll: true,
+                        reportDir: 'reports',
+                        reportFiles: 'TestExecutionReport.html',
+                        reportName: 'Docker Automation Test Report'
+                    ])
+
+                } finally {
+
+                    echo 'Stopping Docker Containers'
+
+                    bat(
+                        returnStatus: true,
+                        script: 'docker compose down --remove-orphans'
+                    )
+                }
+            }
+        }
+    }
+}

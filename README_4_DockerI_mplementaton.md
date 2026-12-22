@@ -646,3 +646,6 @@ Finally, I executed my end-to-end purchase test using Docker Compose and verifie
 I also resolved issues involving resource-path case sensitivity, null WebDriver references, and Extent Report initialization.
 
 A Dockerfile contains instructions for building a Docker image. The Docker image contains the application and required environment. A Docker container is an instance created from that image.
+
+To run Test execution, I used the command: open PowerShell, navigate to the project directory, and execute:
+docker compose up --build --abort-on-container-exit --exit-code-from selenium-tests
