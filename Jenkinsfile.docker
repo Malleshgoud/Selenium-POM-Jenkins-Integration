@@ -44,32 +44,26 @@ pipeline {
             }
         }
 
+stage('Verify Docker') {
 
-        stage('Verify Docker') {
+    steps {
 
-            steps {
+        echo 'Checking Jenkins User'
+        bat 'whoami'
 
-                echo 'Checking Jenkins Windows User'
+        echo 'Checking Docker Version'
+        bat 'docker --version'
 
-                bat 'whoami'
+        echo 'Checking Docker Compose Executable'
 
-                echo 'Checking Docker Installation Path'
+        bat '''
+            "C:\\Users\\Mallesh\\AppData\\Local\\Programs\\DockerDesktop\\resources\\bin\\docker-compose.exe" version
+        '''
 
-                bat 'where docker'
-
-                echo 'Checking Docker Version'
-
-                bat 'docker --version'
-
-                echo 'Checking Docker Compose Version'
-
-                bat 'docker compose version'
-
-                echo 'Checking Docker Engine'
-
-                bat 'docker info'
-            }
-        }
+        echo 'Checking Docker Engine'
+        bat 'docker info'
+    }
+}
 
 
         stage('Prepare Workspace') {
