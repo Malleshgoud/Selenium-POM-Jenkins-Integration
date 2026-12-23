@@ -3,8 +3,18 @@ pipeline {
     agent any
 
     options {
+        skipDefaultCheckout(true)
         disableConcurrentBuilds()
         timestamps()
+    }
+
+    environment {
+
+        PATH = "C:\\Users\\Mallesh\\AppData\\Local\\Programs\\DockerDesktop\\resources\\bin;${env.PATH}"
+
+        TEST_ENV = "${params.ENVIRONMENT}"
+
+        TEST_BROWSER = "${params.BROWSER}"
     }
 
     parameters {
@@ -24,51 +34,91 @@ pipeline {
 
     stages {
 
-        stage('Checkout') {
+        stage('Checkout Code') {
 
             steps {
 
-                git branch: 'main',
-                    url: 'https://github.com/Malleshgoud/Selenium-POM-Jenkins-Integration.git'
+                echo 'Checking out Selenium Automation Project'
+
+                checkout scm
             }
         }
+
 
         stage('Verify Docker') {
 
             steps {
 
+                echo 'Checking Jenkins Windows User'
+
+                bat 'whoami'
+
+                echo 'Checking Docker Installation Path'
+
+                bat 'where docker'
+
+                echo 'Checking Docker Version'
+
                 bat 'docker --version'
 
+                echo 'Checking Docker Compose Version'
+
                 bat 'docker compose version'
+
+                echo 'Checking Docker Engine'
 
                 bat 'docker info'
             }
         }
 
+
+        stage('Prepare Workspace') {
+
+            steps {
+
+                echo 'Cleaning Previous Test Reports'
+
+                bat '''
+                    if exist "reports" rmdir /s /q "reports"
+
+                    if exist "jenkins-test-results" rmdir /s /q "jenkins-test-results"
+
+                    mkdir "reports"
+
+                    mkdir "jenkins-test-results"
+                '''
+            }
+        }
+
+
         stage('Build Docker Image') {
 
             steps {
+
+                echo 'Building Selenium Automation Docker Image'
 
                 bat 'docker compose build selenium-tests'
             }
         }
 
-        stage('Execute Docker Selenium Tests') {
+
+        stage('Execute Selenium Tests') {
 
             steps {
 
-                withEnv([
-                    "TEST_ENV=${params.ENVIRONMENT}",
-                    "TEST_BROWSER=${params.BROWSER}"
-                ]) {
+                echo "Environment: ${params.ENVIRONMENT}"
 
-                    bat '''
-                        docker compose up --abort-on-container-exit --exit-code-from selenium-tests
-                    '''
-                }
+                echo "Browser: ${params.BROWSER}"
+
+                echo 'Starting Docker Compose Selenium Grid'
+
+                bat '''
+                    docker compose up --abort-on-container-exit --exit-code-from selenium-tests
+                '''
             }
         }
     }
+
 
     post {
 
@@ -78,30 +128,24 @@ pipeline {
 
                 try {
 
-                    echo 'Collecting TestNG Results'
+                    echo 'Collecting TestNG Results from Docker'
 
-                    bat(
+                    int copyStatus = bat(
                         returnStatus: true,
-                        script: 'if not exist "jenkins-test-results" mkdir "jenkins-test-results"'
+                        script: '''
+                            docker compose cp selenium-tests:/app/target/surefire-reports/. jenkins-test-results
+                        '''
                     )
 
-                    bat(
-                        returnStatus: true,
-                        script: 'docker compose cp selenium-tests:/app/target/surefire-reports/. jenkins-test-results'
-                    )
-
-                    junit(
-                        testResults: 'jenkins-test-results/TEST-*.xml',
-                        allowEmptyResults: true
-                    )
-
-                    echo 'Archiving Extent Reports'
+                    echo 'Archiving Extent Reports and Screenshots'
 
                     archiveArtifacts(
                         artifacts: 'reports/**/*',
                         allowEmptyArchive: true,
                         fingerprint: true
                     )
+
+                    echo 'Publishing Extent HTML Report'
 
                     publishHTML(target: [
                         allowMissing: true,
@@ -112,6 +156,22 @@ pipeline {
                         reportName: 'Docker Automation Test Report'
                     ])
 
+                    if (copyStatus == 0) {
+
+                        echo 'Publishing TestNG Results'
+
+                        junit(
+                            testResults: 'jenkins-test-results/TEST-*.xml',
+                            allowEmptyResults: false
+                        )
+
+                    } else {
+
+                        echo 'WARNING: Unable to copy TestNG results from Docker'
+
+                        currentBuild.result = 'FAILURE'
+                    }
+
                 } finally {
 
                     echo 'Stopping Docker Containers'
@@ -120,8 +180,18 @@ pipeline {
                         returnStatus: true,
                         script: 'docker compose down --remove-orphans'
                     )
+
+                    echo 'Docker Cleanup Completed'
                 }
             }
+        }
+
+        success {
+            echo 'Selenium Docker Pipeline Completed Successfully'
+        }
+
+        failure {
+            echo 'Selenium Docker Pipeline Failed'
         }
     }
 }
