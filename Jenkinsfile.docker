@@ -12,6 +12,8 @@ pipeline {
 
         PATH = "C:\\Users\\Mallesh\\AppData\\Local\\Programs\\DockerDesktop\\resources\\bin;${env.PATH}"
 
+        COMPOSE_EXE = 'C:\\Users\\Mallesh\\AppData\\Local\\Programs\\DockerDesktop\\resources\\bin\\docker-compose.exe'
+
         TEST_ENV = "${params.ENVIRONMENT}"
 
         TEST_BROWSER = "${params.BROWSER}"
@@ -22,13 +24,13 @@ pipeline {
         choice(
             name: 'ENVIRONMENT',
             choices: ['qa', 'uat'],
-            description: 'Select Test Environment'
+            description: 'Select Environment'
         )
 
         choice(
             name: 'BROWSER',
             choices: ['chrome'],
-            description: 'Select Docker Browser'
+            description: 'Select Browser'
         )
     }
 
@@ -44,27 +46,23 @@ pipeline {
             }
         }
 
-stage('Verify Docker') {
+        stage('Verify Docker') {
 
-    steps {
+            steps {
 
-        echo 'Checking Jenkins User'
-        bat 'whoami'
+                echo 'Checking Jenkins User'
+                bat 'whoami'
 
-        echo 'Checking Docker Version'
-        bat 'docker --version'
+                echo 'Checking Docker Version'
+                bat 'docker --version'
 
-        echo 'Checking Docker Compose Executable'
+                echo 'Checking Docker Compose Version'
+                bat '"%COMPOSE_EXE%" version'
 
-        bat '''
-            "C:\\Users\\Mallesh\\AppData\\Local\\Programs\\DockerDesktop\\resources\\bin\\docker-compose.exe" version
-        '''
-
-        echo 'Checking Docker Engine'
-        bat 'docker info'
-    }
-}
-
+                echo 'Checking Docker Engine'
+                bat 'docker info'
+            }
+        }
 
         stage('Prepare Workspace') {
 
@@ -74,16 +72,13 @@ stage('Verify Docker') {
 
                 bat '''
                     if exist "reports" rmdir /s /q "reports"
-
                     if exist "jenkins-test-results" rmdir /s /q "jenkins-test-results"
 
                     mkdir "reports"
-
                     mkdir "jenkins-test-results"
                 '''
             }
         }
-
 
         stage('Build Docker Image') {
 
@@ -91,10 +86,9 @@ stage('Verify Docker') {
 
                 echo 'Building Selenium Automation Docker Image'
 
-                bat 'docker compose build selenium-tests'
+                bat '"%COMPOSE_EXE%" build selenium-tests'
             }
         }
-
 
         stage('Execute Selenium Tests') {
 
@@ -104,15 +98,14 @@ stage('Verify Docker') {
 
                 echo "Browser: ${params.BROWSER}"
 
-                echo 'Starting Docker Compose Selenium Grid'
+                echo 'Starting Selenium Grid with Docker Compose'
 
                 bat '''
-                    docker compose up --abort-on-container-exit --exit-code-from selenium-tests
+                    "%COMPOSE_EXE%" up --abort-on-container-exit --exit-code-from selenium-tests
                 '''
             }
         }
     }
-
 
     post {
 
@@ -122,16 +115,32 @@ stage('Verify Docker') {
 
                 try {
 
-                    echo 'Collecting TestNG Results from Docker'
+                    echo 'Collecting TestNG Results'
 
                     int copyStatus = bat(
                         returnStatus: true,
                         script: '''
-                            docker compose cp selenium-tests:/app/target/surefire-reports/. jenkins-test-results
+                            "%COMPOSE_EXE%" cp selenium-tests:/app/target/surefire-reports/. jenkins-test-results
                         '''
                     )
 
-                    echo 'Archiving Extent Reports and Screenshots'
+                    if (copyStatus == 0) {
+
+                        echo 'Publishing TestNG Results'
+
+                        junit(
+                            testResults: 'jenkins-test-results/TEST-*.xml',
+                            allowEmptyResults: false
+                        )
+
+                    } else {
+
+                        echo 'WARNING: Unable to copy TestNG results'
+
+                        currentBuild.result = 'FAILURE'
+                    }
+
+                    echo 'Archiving Extent Reports'
 
                     archiveArtifacts(
                         artifacts: 'reports/**/*',
@@ -150,32 +159,20 @@ stage('Verify Docker') {
                         reportName: 'Docker Automation Test Report'
                     ])
 
-                    if (copyStatus == 0) {
-
-                        echo 'Publishing TestNG Results'
-
-                        junit(
-                            testResults: 'jenkins-test-results/TEST-*.xml',
-                            allowEmptyResults: false
-                        )
-
-                    } else {
-
-                        echo 'WARNING: Unable to copy TestNG results from Docker'
-
-                        currentBuild.result = 'FAILURE'
-                    }
-
                 } finally {
 
                     echo 'Stopping Docker Containers'
 
-                    bat(
+                    int cleanupStatus = bat(
                         returnStatus: true,
-                        script: 'docker compose down --remove-orphans'
+                        script: '''
+                            "%COMPOSE_EXE%" down --remove-orphans
+                        '''
                     )
 
-                    echo 'Docker Cleanup Completed'
+                    if (cleanupStatus != 0) {
+                        echo 'WARNING: Docker cleanup failed'
+                    }
                 }
             }
         }
