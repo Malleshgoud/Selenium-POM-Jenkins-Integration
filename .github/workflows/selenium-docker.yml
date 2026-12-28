@@ -1,0 +1,69 @@
+name: Selenium Docker Grid Tests
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Test environment
+        type: choice
+        options: [qa, uat]
+        default: qa
+        required: true
+      browser:
+        description: Browser
+        type: choice
+        options: [chrome]
+        default: chrome
+        required: true
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  selenium-tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      TEST_ENV: ${{ inputs.environment || 'qa' }}
+      TEST_BROWSER: ${{ inputs.browser || 'chrome' }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Verify Docker Compose
+        run: |
+          docker --version
+          docker compose version
+          docker info
+
+      - name: Prepare report directories
+        run: mkdir -p reports screenshots jenkins-test-results
+
+      - name: Build automation image
+        run: docker compose build selenium-tests
+
+      - name: Run Selenium tests
+        run: docker compose up --abort-on-container-exit --exit-code-from selenium-tests
+
+      - name: Copy TestNG XML reports
+        if: always()
+        run: |
+          docker compose cp selenium-tests:/app/target/surefire-reports/. jenkins-test-results/ || echo 'No Surefire reports to copy'
+
+      - name: Upload test reports and screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: selenium-test-results-${{ github.run_number }}
+          path: |
+            jenkins-test-results/
+            reports/
+            screenshots/
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Docker cleanup
+        if: always()
+        run: docker compose down --remove-orphans
