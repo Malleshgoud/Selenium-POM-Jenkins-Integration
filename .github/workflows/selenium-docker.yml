@@ -52,6 +52,22 @@ jobs:
         run: |
           docker compose cp selenium-tests:/app/target/surefire-reports/. jenkins-test-results/ || echo 'No Surefire reports to copy'
 
+      - name: Fix report file permissions
+        if: always()
+        run: |
+          echo "Fixing report permissions"
+
+          sudo chown -R "$(id -u):$(id -g)" \
+            reports screenshots jenkins-test-results
+
+          find reports screenshots jenkins-test-results \
+            -type d -exec chmod u+rwx {} +
+
+          find reports screenshots jenkins-test-results \
+            -type f -exec chmod u+rw {} +
+
+          echo "Report permissions fixed"
+
       - name: Upload test reports and screenshots
         if: always()
         uses: actions/upload-artifact@v4
