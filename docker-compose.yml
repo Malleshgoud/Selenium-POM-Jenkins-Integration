@@ -9,23 +9,21 @@ services:
 
     shm_size: "2gb"
 
-    ports:
-      # Selenium Grid dashboard
-      - "127.0.0.1:4444:4444"
-
-      # Browser viewing through noVNC
-      - "127.0.0.1:7900:7900"
-
     environment:
-      SE_NODE_MAX_SESSIONS: "1"
+      SE_NODE_MAX_SESSIONS: "2"
+      SE_NODE_OVERRIDE_MAX_SESSIONS: "true"
 
-    # Check that Selenium Grid is ready
+    ports:
+      - "4444:4444"
+      - "7900:7900"
+
+    # Check Selenium Grid readiness
     healthcheck:
-      test: "curl -fsS http://localhost:4444/status | grep -q '\"ready\":[[:space:]]*true'"
+      test: ["CMD-SHELL", "curl -fsS http://localhost:4444/status | grep -Eq '\\\"ready\\\"[[:space:]]*:[[:space:]]*true'"]
       interval: 10s
       timeout: 5s
       retries: 12
-      start_period: 20s
+      start_period: 30s
 
 
   # ============================================
@@ -39,7 +37,6 @@ services:
 
     image: selenium-automation:v1
 
-    # Start tests only after Selenium Grid is ready
     depends_on:
       chrome:
         condition: service_healthy
@@ -48,7 +45,6 @@ services:
       TEST_ENV: ${TEST_ENV:-qa}
       TEST_BROWSER: ${TEST_BROWSER:-chrome}
 
-    # Execute Maven tests using RemoteWebDriver
     command:
       - sh
       - -c
@@ -59,7 +55,6 @@ services:
         -Dremote=true
         -Dgrid.url=http://chrome:4444
 
-    # Preserve automation reports on Windows
     volumes:
       - ./reports:/app/reports
       - ./screenshots:/app/screenshots
