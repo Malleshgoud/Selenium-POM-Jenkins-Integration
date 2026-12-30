@@ -4,33 +4,54 @@ on:
   workflow_dispatch:
     inputs:
       environment:
-        description: Test environment
+        description: Select Test Environment
         type: choice
-        options: [qa, uat]
+        options:
+          - qa
+          - uat
         default: qa
         required: true
+
       browser:
-        description: Browser
+        description: Select Selenium Browser
         type: choice
-        options: [chrome]
+        options:
+          - chrome
+          - firefox
+          - edge
         default: chrome
         required: true
+
   push:
-    branches: [main]
+    branches:
+      - main
 
 permissions:
   contents: read
 
 jobs:
   selenium-tests:
+
     runs-on: ubuntu-latest
+
     timeout-minutes: 45
+
     env:
       TEST_ENV: ${{ inputs.environment || 'qa' }}
       TEST_BROWSER: ${{ inputs.browser || 'chrome' }}
+
     steps:
+
+      # ============================================
+      # STEP 1: CHECKOUT CODE
+      # ============================================
+
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      # ============================================
+      # STEP 2: VERIFY DOCKER
+      # ============================================
 
       - name: Verify Docker Compose
         run: |
@@ -38,19 +59,62 @@ jobs:
           docker compose version
           docker info
 
+      # ============================================
+      # STEP 3: PREPARE REPORT DIRECTORIES
+      # ============================================
+
       - name: Prepare report directories
-        run: mkdir -p reports screenshots jenkins-test-results
+        run: |
+          mkdir -p reports
+          mkdir -p screenshots
+          mkdir -p jenkins-test-results
+          mkdir -p logs
+
+      # ============================================
+      # STEP 4: BUILD AUTOMATION IMAGE
+      # ============================================
 
       - name: Build automation image
-        run: docker compose build selenium-tests
+        run: |
+          docker compose build selenium-tests
+
+      # ============================================
+      # STEP 5: START SELECTED SELENIUM GRID
+      # ============================================
+
+      - name: Start selected Selenium Grid
+        run: |
+          echo "Selected Environment: $TEST_ENV"
+          echo "Selected Browser: $TEST_BROWSER"
+
+          docker compose up -d --wait "$TEST_BROWSER"
+
+      # ============================================
+      # STEP 6: EXECUTE SELENIUM TESTS
+      # ============================================
 
       - name: Run Selenium tests
-        run: docker compose up --abort-on-container-exit --exit-code-from selenium-tests
+        run: |
+          docker compose run --rm selenium-tests
 
-      - name: Copy TestNG XML reports
+      # ============================================
+      # STEP 7: VERIFY TESTNG REPORTS
+      # ============================================
+
+      - name: Verify TestNG Reports
         if: always()
         run: |
-          docker compose cp selenium-tests:/app/target/surefire-reports/. jenkins-test-results/ || echo 'No Surefire reports to copy'
+          echo "Checking TestNG XML reports"
+
+          if [ -d "jenkins-test-results" ]; then
+            find jenkins-test-results -type f -name "*.xml" -print
+          else
+            echo "TestNG report directory does not exist"
+          fi
+
+      # ============================================
+      # STEP 8: FIX REPORT FILE PERMISSIONS
+      # ============================================
 
       - name: Fix report file permissions
         if: always()
@@ -58,28 +122,41 @@ jobs:
           echo "Fixing report permissions"
 
           sudo chown -R "$(id -u):$(id -g)" \
-            reports screenshots jenkins-test-results
+            reports screenshots jenkins-test-results logs
 
-          find reports screenshots jenkins-test-results \
+          find reports screenshots jenkins-test-results logs \
             -type d -exec chmod u+rwx {} +
 
-          find reports screenshots jenkins-test-results \
+          find reports screenshots jenkins-test-results logs \
             -type f -exec chmod u+rw {} +
 
           echo "Report permissions fixed"
 
+      # ============================================
+      # STEP 9: UPLOAD REPORTS AND SCREENSHOTS
+      # ============================================
+
       - name: Upload test reports and screenshots
         if: always()
         uses: actions/upload-artifact@v4
+
         with:
           name: selenium-test-results-${{ github.run_number }}
+
           path: |
             jenkins-test-results/
             reports/
             screenshots/
+
           if-no-files-found: warn
+
           retention-days: 14
+
+      # ============================================
+      # STEP 10: DOCKER CLEANUP
+      # ============================================
 
       - name: Docker cleanup
         if: always()
-        run: docker compose down --remove-orphans
+        run: |
+          docker compose down --remove-orphans
