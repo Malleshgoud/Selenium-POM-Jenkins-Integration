@@ -121,11 +121,19 @@ pipeline {
                 try {
 
                     echo 'Publishing TestNG Results'
+bat '''
+    echo Checking Jenkins TestNG Reports
 
-                    junit(
-                        testResults: 'jenkins-test-results/TEST-*.xml',
-                        allowEmptyResults: false
-                    )
+    if exist "jenkins-test-results" (
+        dir /s /b "jenkins-test-results\\*.xml"
+    ) else (
+        echo Report directory does not exist
+    )
+'''
+                 junit(
+                     testResults: 'jenkins-test-results/**/*.xml',
+                     allowEmptyResults: false
+                 )
 
                     echo 'Archiving Extent Reports and Screenshots'
 

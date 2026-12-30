@@ -88,15 +88,28 @@ services:
     command:
       - sh
       - -c
-      - >
-        mvn clean test
-        -Denv=$$TEST_ENV
-        -Dbrowser=$$TEST_BROWSER
-        -Dremote=true
-        -Dgrid.url=http://$$TEST_BROWSER:4444
+      - |
+        mvn clean test \
+          -Denv=$$TEST_ENV \
+          -Dbrowser=$$TEST_BROWSER \
+          -Dremote=true \
+          -Dgrid.url=http://$$TEST_BROWSER:4444
+
+        TEST_EXIT_CODE=$$?
+
+        echo "Copying Surefire Reports"
+
+        if [ -d /app/target/surefire-reports ]; then
+          cp -r /app/target/surefire-reports/. /app/jenkins-test-results/
+        else
+          echo "WARNING: Surefire reports directory not found"
+        fi
+
+        exit $$TEST_EXIT_CODE
 
     volumes:
       - ./reports:/app/reports
       - ./screenshots:/app/screenshots
       - ./logs:/app/logs
-      - ./jenkins-test-results:/app/target/surefire-reports
+      - ./jenkins-test-results:/app/jenkins-test-results
+
