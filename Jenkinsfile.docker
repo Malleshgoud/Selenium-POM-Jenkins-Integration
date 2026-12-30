@@ -27,11 +27,11 @@ pipeline {
             description: 'Select Environment'
         )
 
-        choice(
-            name: 'BROWSER',
-            choices: ['chrome'],
-            description: 'Select Browser'
-        )
+    choice(
+        name: 'BROWSER',
+        choices: ['chrome', 'firefox', 'edge'],
+        description: 'Select Selenium Grid Browser'
+    )
     }
 
     stages {
@@ -90,99 +90,85 @@ pipeline {
             }
         }
 
-        stage('Execute Selenium Tests') {
+      stage('Execute Selenium Tests') {
 
-            steps {
+          steps {
 
-                echo "Environment: ${params.ENVIRONMENT}"
+              echo "Environment: ${params.ENVIRONMENT}"
 
-                echo "Browser: ${params.BROWSER}"
+              echo "Browser: ${params.BROWSER}"
 
-                echo 'Starting Selenium Grid with Docker Compose'
+              echo 'Starting Selected Selenium Grid'
 
-                bat '''
-                    "%COMPOSE_EXE%" up --abort-on-container-exit --exit-code-from selenium-tests
-                '''
-            }
-        }
-    }
+              bat '''
+                  "%COMPOSE_EXE%" up -d --wait %TEST_BROWSER%
+              '''
 
-    post {
+              echo 'Executing Selenium Tests'
 
-        always {
+              bat '''
+                  "%COMPOSE_EXE%" run --rm selenium-tests
+              '''
+          }
+      }
 
-            script {
+   post {
 
-                try {
+       always {
 
-                    echo 'Collecting TestNG Results'
+           script {
 
-                    int copyStatus = bat(
-                        returnStatus: true,
-                        script: '''
-                            "%COMPOSE_EXE%" cp selenium-tests:/app/target/surefire-reports/. jenkins-test-results
-                        '''
-                    )
+               try {
 
-                    if (copyStatus == 0) {
+                   echo 'Publishing TestNG Results'
 
-                        echo 'Publishing TestNG Results'
+                   junit(
+                       testResults: 'jenkins-test-results/TEST-*.xml',
+                       allowEmptyResults: false
+                   )
 
-                        junit(
-                            testResults: 'jenkins-test-results/TEST-*.xml',
-                            allowEmptyResults: false
-                        )
+                   echo 'Archiving Extent Reports and Screenshots'
 
-                    } else {
+                   archiveArtifacts(
+                       artifacts: 'reports/**/*,screenshots/**/*',
+                       allowEmpty*rchive: true,
+                       *ingerprint: true
+                   )*
+                   echo 'Publishing *xtent HTML Report'
 
-                        echo 'WARNING: Unable to copy TestNG results'
+                 * publishHTML(target: [
+                       allowMissing: true,
+                       alwaysLinkToLastBuild: true,
+                       keepAll: true,
+                       reportDir: 'reports',
+                       reportFiles: 'TestExecutionReport.html',
+                       reportName: 'Docker Automation Test Report'
+                   ])
 
-                        currentBuild.result = 'FAILURE'
-                    }
+               } f*nally {
 
-                    echo 'Archiving Extent Reports'
+                   echo 'Sto*ping Docker Containers'
 
-                    archiveArtifacts(
-                        artifacts: 'reports/**/*',
-                        allowEmptyArchive: true,
-                        fingerprint: true
-                    )
+            *      int cleanupStatus = bat(
+      *                returnStatus: true*
+                       script: '''
+    *                      "%COMPOSE_EX*%" down --remove-orphans
+            *          '''
+                   )
 
-                    echo 'Publishing Extent HTML Report'
+    *              if (cleanupStatus !=*0) {
+                       echo 'WARNING: Docker cleanup failed'
+                   }
+               }
+           }
+       }
 
-                    publishHTML(target: [
-                        allowMissing: true,
-                        alwaysLinkToLastBuild: true,
-                        keepAll: true,
-                        reportDir: 'reports',
-                        reportFiles: 'TestExecutionReport.html',
-                        reportName: 'Docker Automation Test Report'
-                    ])
+       success {
+           echo 'Selenium Docker Pipeline Completed Successfully'
+       }
 
-                } finally {
-
-                    echo 'Stopping Docker Containers'
-
-                    int cleanupStatus = bat(
-                        returnStatus: true,
-                        script: '''
-                            "%COMPOSE_EXE%" down --remove-orphans
-                        '''
-                    )
-
-                    if (cleanupStatus != 0) {
-                        echo 'WARNING: Docker cleanup failed'
-                    }
-                }
-            }
-        }
-
-        success {
-            echo 'Selenium Docker Pipeline Completed Successfully'
-        }
-
-        failure {
-            echo 'Selenium Docker Pipeline Failed'
-        }
-    }
+       failure {
+           echo 'Selenium Docker Pipeline Failed'
+       }
+   }
 }
