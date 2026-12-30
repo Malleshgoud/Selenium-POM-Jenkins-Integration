@@ -16,13 +16,13 @@ public class CartTest extends BaseTest{
             dataProviderClass = TestDataProvider.class
     )
 
-    public void verifyEndToEndPurchase(String username, String password) throws InterruptedException {
+    public void verifyCartFunctionality(String username, String password) throws InterruptedException {
 
         LoginPage loginPage = new LoginPage(DriverFactory.getDriver());
         ProductsPage productsPage = new ProductsPage(DriverFactory.getDriver());
         CartPage cartPage = new CartPage(DriverFactory.getDriver());
 
-        ReportManager.info("Starting end-to-end purchase test");
+        ReportManager.info("Starting cart functionality test");
        //String username = ConfigReader.getProperty("username");
        // String password = ConfigReader.getProperty("password");
         ReportManager.info("Login into Application");
