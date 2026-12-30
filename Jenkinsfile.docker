@@ -27,11 +27,11 @@ pipeline {
             description: 'Select Environment'
         )
 
-    choice(
-        name: 'BROWSER',
-        choices: ['chrome', 'firefox', 'edge'],
-        description: 'Select Selenium Grid Browser'
-    )
+        choice(
+            name: 'BROWSER',
+            choices: ['chrome', 'firefox', 'edge'],
+            description: 'Select Selenium Grid Browser'
+        )
     }
 
     stages {
@@ -39,9 +39,7 @@ pipeline {
         stage('Checkout Code') {
 
             steps {
-
                 echo 'Checking out Selenium Automation Project'
-
                 checkout scm
             }
         }
@@ -72,9 +70,11 @@ pipeline {
 
                 bat '''
                     if exist "reports" rmdir /s /q "reports"
+                    if exist "screenshots" rmdir /s /q "screenshots"
                     if exist "jenkins-test-results" rmdir /s /q "jenkins-test-results"
 
                     mkdir "reports"
+                    mkdir "screenshots"
                     mkdir "jenkins-test-results"
                 '''
             }
@@ -90,85 +90,86 @@ pipeline {
             }
         }
 
-      stage('Execute Selenium Tests') {
+        stage('Execute Selenium Tests') {
 
-          steps {
+            steps {
 
-              echo "Environment: ${params.ENVIRONMENT}"
+                echo "Environment: ${params.ENVIRONMENT}"
+                echo "Browser: ${params.BROWSER}"
 
-              echo "Browser: ${params.BROWSER}"
+                echo 'Starting Selected Selenium Grid'
 
-              echo 'Starting Selected Selenium Grid'
+                bat '''
+                    "%COMPOSE_EXE%" up -d --wait %TEST_BROWSER%
+                '''
 
-              bat '''
-                  "%COMPOSE_EXE%" up -d --wait %TEST_BROWSER%
-              '''
+                echo 'Executing Selenium Tests'
 
-              echo 'Executing Selenium Tests'
+                bat '''
+                    "%COMPOSE_EXE%" run --rm selenium-tests
+                '''
+            }
+        }
+    }
 
-              bat '''
-                  "%COMPOSE_EXE%" run --rm selenium-tests
-              '''
-          }
-      }
+    post {
 
-   post {
+        always {
 
-       always {
+            script {
 
-           script {
+                try {
 
-               try {
+                    echo 'Publishing TestNG Results'
 
-                   echo 'Publishing TestNG Results'
+                    junit(
+                        testResults: 'jenkins-test-results/TEST-*.xml',
+                        allowEmptyResults: false
+                    )
 
-                   junit(
-                       testResults: 'jenkins-test-results/TEST-*.xml',
-                       allowEmptyResults: false
-                   )
+                    echo 'Archiving Extent Reports and Screenshots'
 
-                   echo 'Archiving Extent Reports and Screenshots'
+                    archiveArtifacts(
+                        artifacts: 'reports/**/*,screenshots/**/*',
+                        allowEmptyArchive: true,
+                        fingerprint: true
+                    )
 
-                   archiveArtifacts(
-                       artifacts: 'reports/**/*,screenshots/**/*',
-                       allowEmpty*rchive: true,
-                       *ingerprint: true
-                   )*
-                   echo 'Publishing *xtent HTML Report'
+                    echo 'Publishing Extent HTML Report'
 
-                 * publishHTML(target: [
-                       allowMissing: true,
-                       alwaysLinkToLastBuild: true,
-                       keepAll: true,
-                       reportDir: 'reports',
-                       reportFiles: 'TestExecutionReport.html',
-                       reportName: 'Docker Automation Test Report'
-                   ])
+                    publishHTML(target: [
+                        allowMissing: true,
+                        alwaysLinkToLastBuild: true,
+                        keepAll: true,
+                        reportDir: 'reports',
+                        reportFiles: 'TestExecutionReport.html',
+                        reportName: 'Docker Automation Test Report'
+                    ])
 
-               } f*nally {
+                } finally {
 
-                   echo 'Sto*ping Docker Containers'
+                    echo 'Stopping Docker Containers'
 
-            *      int cleanupStatus = bat(
-      *                returnStatus: true*
-                       script: '''
-    *                      "%COMPOSE_EX*%" down --remove-orphans
-            *          '''
-                   )
+                    int cleanupStatus = bat(
+                        returnStatus: true,
+                        script: '''
+                            "%COMPOSE_EXE%" down --remove-orphans
+                        '''
+                    )
 
-    *              if (cleanupStatus !=*0) {
-                       echo 'WARNING: Docker cleanup failed'
-                   }
-               }
-           }
-       }
+                    if (cleanupStatus != 0) {
+                        echo 'WARNING: Docker cleanup failed'
+                    }
+                }
+            }
+        }
 
-       success {
-           echo 'Selenium Docker Pipeline Completed Successfully'
-       }
+        success {
+            echo 'Selenium Docker Pipeline Completed Successfully'
+        }
 
-       failure {
-           echo 'Selenium Docker Pipeline Failed'
-       }
-   }
+        failure {
+            echo 'Selenium Docker Pipeline Failed'
+        }
+    }
 }
