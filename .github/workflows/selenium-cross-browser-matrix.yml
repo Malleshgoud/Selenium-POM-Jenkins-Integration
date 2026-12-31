@@ -247,8 +247,6 @@ jobs:
           echo "email=$EMAIL" >> "$GITHUB_OUTPUT"
 
           echo "Email recipient selected successfully"
-      
-      
 
       # STEP 13: SEND EMAIL NOTIFICATION
 
