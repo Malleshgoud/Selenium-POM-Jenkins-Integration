@@ -1,0 +1,145 @@
+name: Selenium Cross Browser Matrix Tests
+
+on:
+  workflow_dispatch:
+    inputs:
+      environment:
+        description: Select Test Environment
+        required: true
+        type: choice
+        default: qa
+        options:
+          - qa
+          - uat
+
+  # Optional nightly execution at 02:30 UTC
+  # schedule:
+  #   - cron: '30 2 * * *'
+
+permissions:
+  contents: read
+
+jobs:
+
+  cross-browser-tests:
+
+    name: Selenium Tests - ${{ matrix.browser }}
+
+    runs-on: ubuntu-latest
+
+    timeout-minutes: 45
+
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+
+      matrix:
+        browser:
+          - chrome
+          - firefox
+          - edge
+
+    env:
+      TEST_ENV: ${{ inputs.environment || 'qa' }}
+      TEST_BROWSER: ${{ matrix.browser }}
+
+    steps:
+
+      # STEP 1: Checkout Code
+
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      # STEP 2: Verify Docker
+
+      - name: Verify Docker
+        run: |
+          docker --version
+          docker compose version
+          docker info
+
+      # STEP 3: Prepare Reports
+
+      - name: Prepare Report Directories
+        run: |
+          mkdir -p reports
+          mkdir -p screenshots
+          mkdir -p logs
+          mkdir -p jenkins-test-results
+
+      # STEP 4: Build Automation Image
+
+      - name: Build Selenium Automation Image
+        run: |
+          docker compose build selenium-tests
+
+      # STEP 5: Start Selected Browser
+
+      - name: Start Selenium Grid
+        run: |
+          echo "Environment: $TEST_ENV"
+          echo "Browser: $TEST_BROWSER"
+
+          docker compose up -d --wait "$TEST_BROWSER"
+
+      # STEP 6: Execute TestNG Tests
+
+      - name: Execute Selenium Tests
+        run: |
+          docker compose run --rm selenium-tests
+
+      # STEP 7: Fix Report Permissions
+
+      - name: Fix Report Permissions
+        if: always()
+        run: |
+          sudo chown -R "$(id -u):$(id -g)" \
+            reports screenshots logs jenkins-test-results
+
+          find reports screenshots logs jenkins-test-results \
+            -type d -exec chmod u+rwx {} +
+
+          find reports screenshots logs jenkins-test-results \
+            -type f -exec chmod u+rw {} +
+
+      # STEP 8: Verify TestNG Reports
+
+      - name: Verify TestNG Reports
+        if: always()
+        run: |
+          echo "Checking TestNG reports for $TEST_BROWSER"
+
+          if ! find jenkins-test-results \
+            -type f -name "TEST-*.xml" -print -quit \
+            | grep -q .; then
+            echo "::error::No TestNG/Surefire XML reports found"
+            exit 1
+          fi
+
+          find jenkins-test-results \
+            -type f -name "*.xml" -print
+
+      # STEP 9: Upload Reports
+
+      - name: Upload Test Reports
+        if: always()
+        uses: actions/upload-artifact@v4
+
+        with:
+          name: selenium-${{ matrix.browser }}-${{ github.run_number }}
+
+          path: |
+            reports/
+            screenshots/
+            jenkins-test-results/
+            logs/
+
+          if-no-files-found: warn
+          retention-days: 14
+
+      # STEP 10: Docker Cleanup
+
+      - name: Docker Cleanup
+        if: always()
+        run: |
+          docker compose down --remove-orphans
