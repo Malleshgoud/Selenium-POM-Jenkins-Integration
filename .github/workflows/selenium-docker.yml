@@ -22,9 +22,15 @@ on:
         default: chrome
         required: true
 
-  push:
-    branches:
-      - main
+      notification_email:
+          description: Email address to receive test results
+          required: false
+          type: string
+          default: 'malleshgoud1020@gmail.com'
+
+  #push:
+    #branches:
+      #- main
 
 permissions:
   contents: read
@@ -160,3 +166,155 @@ jobs:
         if: always()
         run: |
           docker compose down --remove-orphans
+
+  # ============================================
+  # EMAIL NOTIFICATION JOB
+  # ============================================
+
+  notify-results:
+
+    name: Selenium Regression Email Notification
+
+    needs:
+      - cross-browser-tests
+
+    if: ${{ always() }}
+
+    runs-on: ubuntu-latest
+
+    steps:
+
+      # STEP 11: PREPARE EMAIL STATUS
+
+      - name: Prepare Email Status
+        id: email_status
+        shell: bash
+
+        env:
+          MATRIX_RESULT: ${{ needs.cross-browser-tests.result }}
+
+        run: |
+          if [ "$MATRIX_RESULT" = "success" ]; then
+
+            echo "subject=PASSED - Selenium Cross-Browser Regression" >> "$GITHUB_OUTPUT"
+            echo "status=PASSED" >> "$GITHUB_OUTPUT"
+
+          elif [ "$MATRIX_RESULT" = "failure" ]; then
+
+            echo "subject=FAILED - Selenium Cross-Browser Regression" >> "$GITHUB_OUTPUT"
+            echo "status=FAILED" >> "$GITHUB_OUTPUT"
+
+          else
+
+            echo "subject=INCOMPLETE - Selenium Cross-Browser Regression" >> "$GITHUB_OUTPUT"
+            echo "status=INCOMPLETE" >> "$GITHUB_OUTPUT"
+
+          fi
+
+
+      # STEP 12: VALIDATE DYNAMIC EMAIL RECIPIENT
+
+      - name: Validate and Select Email Recipient
+        id: recipient
+        shell: bash
+
+        env:
+          INPUT_EMAIL: ${{ github.event.inputs.notification_email }}
+          DEFAULT_EMAIL: ${{ secrets.MAIL_TO }}
+          EVENT_NAME: ${{ github.event_name }}
+
+        run: |
+          echo "Workflow trigger: $EVENT_NAME"
+
+          if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ -n "$INPUT_EMAIL" ]; then
+            EMAIL="$INPUT_EMAIL"
+            echo "Recipient source: Manual workflow input"
+          else
+            EMAIL="$DEFAULT_EMAIL"
+            echo "Recipient source: Default GitHub Secret"
+          fi
+
+          if [[ ! "$EMAIL" =~ ^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$ ]]; then
+            echo "::error::Invalid notification email address"
+            exit 1
+          fi
+
+          echo "::add-mask::$EMAIL"
+          echo "email=$EMAIL" >> "$GITHUB_OUTPUT"
+
+          echo "Email recipient selected successfully"
+
+      # STEP 13: SEND EMAIL NOTIFICATION
+
+      - name: Send Regression Email
+        uses: dawidd6/action-send-mail@v3
+
+        with:
+
+          server_address: ${{ secrets.MAIL_SERVER }}
+          server_port: ${{ secrets.MAIL_PORT }}
+
+          secure: true
+
+          username: ${{ secrets.MAIL_USERNAME }}
+          password: ${{ secrets.MAIL_PASSWORD }}
+
+          subject: ${{ steps.email_status.outputs.subject }}
+
+          to: ${{ steps.recipient.outputs.email }}
+
+          from: ${{ secrets.MAIL_USERNAME }}
+
+          body: |
+            Hello Mallesh,
+
+            Selenium Cross-Browser Regression Results
+
+            ----------------------------------------
+            EXECUTION SUMMARY
+            ----------------------------------------
+
+            Overall Status:
+            ${{ steps.email_status.outputs.status }}
+
+            Repository:
+            ${{ github.repository }}
+
+            Environment:
+            ${{ inputs.environment || 'qa' }}
+
+            Browsers Included:
+            - Google Chrome
+            - Mozilla Firefox
+            - Microsoft Edge
+
+            Matrix Job Result:
+            ${{ needs.cross-browser-tests.result }}
+
+            Branch:
+            ${{ github.ref_name }}
+
+            Run Number:
+            ${{ github.run_number }}
+
+            Trigger:
+            ${{ github.event_name }}
+
+            ----------------------------------------
+            EXECUTION REPORT
+            ----------------------------------------
+
+            GitHub Actions URL:
+            ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+            Please open the execution URL to review:
+
+            - Individual browser execution results
+            - TestNG reports
+            - Extent Reports
+            - Failure screenshots
+
+            ----------------------------------------
+
+            Regards,
+            Selenium Automation Framework
