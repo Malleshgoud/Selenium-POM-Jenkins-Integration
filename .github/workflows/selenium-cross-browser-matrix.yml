@@ -223,29 +223,32 @@ jobs:
         shell: bash
 
         env:
-          INPUT_EMAIL: ${{ inputs.notification_email }}
+          INPUT_EMAIL: ${{ github.event.inputs.notification_email }}
           DEFAULT_EMAIL: ${{ secrets.MAIL_TO }}
+          EVENT_NAME: ${{ github.event_name }}
 
         run: |
-          EMAIL="$DEFAULT_EMAIL"
+          echo "Workflow trigger: $EVENT_NAME"
 
-          if [ -n "$INPUT_EMAIL" ]; then
+          if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ -n "$INPUT_EMAIL" ]; then
             EMAIL="$INPUT_EMAIL"
+            echo "Recipient source: Manual workflow input"
+          else
+            EMAIL="$DEFAULT_EMAIL"
+            echo "Recipient source: Default GitHub Secret"
           fi
 
           if [[ ! "$EMAIL" =~ ^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$ ]]; then
-
             echo "::error::Invalid notification email address"
             exit 1
-
           fi
 
           echo "::add-mask::$EMAIL"
-
           echo "email=$EMAIL" >> "$GITHUB_OUTPUT"
 
-          echo "Notification recipient validated successfully"
-
+          echo "Email recipient selected successfully"
+      
+      
 
       # STEP 13: SEND EMAIL NOTIFICATION
 
