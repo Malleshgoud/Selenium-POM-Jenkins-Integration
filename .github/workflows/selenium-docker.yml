@@ -160,3 +160,83 @@ jobs:
         if: always()
         run: |
           docker compose down --remove-orphans
+  #============================================
+  # Notify Results Job
+  #============================================
+  notify-results:
+
+    name: Selenium Docker Email Notification
+
+    needs:
+      - selenium-tests
+
+    if: ${{ always() }}
+
+    runs-on: ubuntu-latest
+
+    steps:
+
+      - name: Prepare Email Status
+        id: email_status
+        shell: bash
+        env:
+          TEST_RESULT: ${{ needs.selenium-tests.result }}
+        run: |
+          if [ "$TEST_RESULT" = "success" ]; then
+            echo "subject=PASSED - Selenium Docker Automation" >> "$GITHUB_OUTPUT"
+            echo "status=PASSED" >> "$GITHUB_OUTPUT"
+          elif [ "$TEST_RESULT" = "failure" ]; then
+            echo "subject=FAILED - Selenium Docker Automation" >> "$GITHUB_OUTPUT"
+            echo "status=FAILED" >> "$GITHUB_OUTPUT"
+          else
+            echo "subject=INCOMPLETE - Selenium Docker Automation" >> "$GITHUB_OUTPUT"
+            echo "status=INCOMPLETE" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Send Email Notification
+        uses: dawidd6/action-send-mail@v3
+
+        with:
+          server_address: ${{ secrets.MAIL_SERVER }}
+          server_port: ${{ secrets.MAIL_PORT }}
+          secure: true
+
+          username: ${{ secrets.MAIL_USERNAME }}
+          password: ${{ secrets.MAIL_PASSWORD }}
+
+          subject: ${{ steps.email_status.outputs.subject }}
+
+          to: ${{ secrets.MAIL_TO }}
+          from: ${{ secrets.MAIL_USERNAME }}
+
+          body: |
+            Hello Mallesh,
+
+            Selenium Docker Automation Results
+
+            Status:
+            ${{ steps.email_status.outputs.status }}
+
+            Repository:
+            ${{ github.repository }}
+
+            Environment:
+            ${{ inputs.environment || 'qa' }}
+
+            Browser:
+            ${{ inputs.browser || 'chrome' }}
+
+            Branch:
+            ${{ github.ref_name }}
+
+            Run Number:
+            ${{ github.run_number }}
+
+            Execution URL:
+            https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+            Please review the TestNG and Extent Reports
+            from the workflow artifacts.
+
+            Regards,
+            Selenium Automation Framework
