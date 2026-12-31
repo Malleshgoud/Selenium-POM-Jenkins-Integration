@@ -1,8 +1,10 @@
 name: Selenium Cross Browser Matrix Tests
 
 on:
+
   workflow_dispatch:
     inputs:
+
       environment:
         description: Select Test Environment
         required: true
@@ -12,17 +14,26 @@ on:
           - qa
           - uat
 
-  # Optional nightly execution at 02:30 UTC
+      notification_email:
+        description: Email address to receive test results
+        required: false
+        type: string
+        default: 'malleshgoud1020@gmail.com'
+
   # Daily at 8:00 AM IST (02:30 UTC)
   schedule:
     - cron: '30 2 * * *'
 
 
-
 permissions:
   contents: read
 
+
 jobs:
+
+  # ============================================
+  # CROSS-BROWSER MATRIX EXECUTION
+  # ============================================
 
   cross-browser-tests:
 
@@ -48,12 +59,13 @@ jobs:
 
     steps:
 
-      # STEP 1: Checkout Code
+      # STEP 1: CHECKOUT CODE
 
       - name: Checkout Repository
         uses: actions/checkout@v4
 
-      # STEP 2: Verify Docker
+
+      # STEP 2: VERIFY DOCKER
 
       - name: Verify Docker
         run: |
@@ -61,7 +73,8 @@ jobs:
           docker compose version
           docker info
 
-      # STEP 3: Prepare Reports
+
+      # STEP 3: PREPARE REPORT DIRECTORIES
 
       - name: Prepare Report Directories
         run: |
@@ -70,13 +83,15 @@ jobs:
           mkdir -p logs
           mkdir -p jenkins-test-results
 
-      # STEP 4: Build Automation Image
+
+      # STEP 4: BUILD AUTOMATION IMAGE
 
       - name: Build Selenium Automation Image
         run: |
           docker compose build selenium-tests
 
-      # STEP 5: Start Selected Browser
+
+      # STEP 5: START SELECTED SELENIUM GRID
 
       - name: Start Selenium Grid
         run: |
@@ -85,13 +100,15 @@ jobs:
 
           docker compose up -d --wait "$TEST_BROWSER"
 
-      # STEP 6: Execute TestNG Tests
+
+      # STEP 6: EXECUTE TESTNG TESTS
 
       - name: Execute Selenium Tests
         run: |
           docker compose run --rm selenium-tests
 
-      # STEP 7: Fix Report Permissions
+
+      # STEP 7: FIX REPORT PERMISSIONS
 
       - name: Fix Report Permissions
         if: always()
@@ -105,7 +122,8 @@ jobs:
           find reports screenshots logs jenkins-test-results \
             -type f -exec chmod u+rw {} +
 
-      # STEP 8: Verify TestNG Reports
+
+      # STEP 8: VERIFY TESTNG REPORTS
 
       - name: Verify TestNG Reports
         if: always()
@@ -115,14 +133,17 @@ jobs:
           if ! find jenkins-test-results \
             -type f -name "TEST-*.xml" -print -quit \
             | grep -q .; then
+
             echo "::error::No TestNG/Surefire XML reports found"
             exit 1
+
           fi
 
           find jenkins-test-results \
             -type f -name "*.xml" -print
 
-      # STEP 9: Upload Reports
+
+      # STEP 9: UPLOAD REPORTS
 
       - name: Upload Test Reports
         if: always()
@@ -140,13 +161,20 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
-      # STEP 10: Docker Cleanup
+
+      # STEP 10: DOCKER CLEANUP
 
       - name: Docker Cleanup
         if: always()
         run: |
           docker compose down --remove-orphans
-          
+
+
+
+  # ============================================
+  # EMAIL NOTIFICATION JOB
+  # ============================================
+
   notify-results:
 
     name: Selenium Regression Email Notification
@@ -160,29 +188,75 @@ jobs:
 
     steps:
 
+      # STEP 11: PREPARE EMAIL STATUS
+
       - name: Prepare Email Status
         id: email_status
         shell: bash
+
         env:
           MATRIX_RESULT: ${{ needs.cross-browser-tests.result }}
+
         run: |
           if [ "$MATRIX_RESULT" = "success" ]; then
+
             echo "subject=PASSED - Selenium Cross-Browser Regression" >> "$GITHUB_OUTPUT"
             echo "status=PASSED" >> "$GITHUB_OUTPUT"
+
           elif [ "$MATRIX_RESULT" = "failure" ]; then
+
             echo "subject=FAILED - Selenium Cross-Browser Regression" >> "$GITHUB_OUTPUT"
             echo "status=FAILED" >> "$GITHUB_OUTPUT"
+
           else
+
             echo "subject=INCOMPLETE - Selenium Cross-Browser Regression" >> "$GITHUB_OUTPUT"
             echo "status=INCOMPLETE" >> "$GITHUB_OUTPUT"
+
           fi
+
+
+      # STEP 12: VALIDATE DYNAMIC EMAIL RECIPIENT
+
+      - name: Validate and Select Email Recipient
+        id: recipient
+        shell: bash
+
+        env:
+          INPUT_EMAIL: ${{ inputs.notification_email }}
+          DEFAULT_EMAIL: ${{ secrets.MAIL_TO }}
+
+        run: |
+          EMAIL="$DEFAULT_EMAIL"
+
+          if [ -n "$INPUT_EMAIL" ]; then
+            EMAIL="$INPUT_EMAIL"
+          fi
+
+          if [[ ! "$EMAIL" =~ ^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$ ]]; then
+
+            echo "::error::Invalid notification email address"
+            exit 1
+
+          fi
+
+          echo "::add-mask::$EMAIL"
+
+          echo "email=$EMAIL" >> "$GITHUB_OUTPUT"
+
+          echo "Notification recipient validated successfully"
+
+
+      # STEP 13: SEND EMAIL NOTIFICATION
 
       - name: Send Regression Email
         uses: dawidd6/action-send-mail@v3
 
         with:
+
           server_address: ${{ secrets.MAIL_SERVER }}
           server_port: ${{ secrets.MAIL_PORT }}
+
           secure: true
 
           username: ${{ secrets.MAIL_USERNAME }}
@@ -190,13 +264,18 @@ jobs:
 
           subject: ${{ steps.email_status.outputs.subject }}
 
-          to: ${{ secrets.MAIL_TO }}
+          to: ${{ steps.recipient.outputs.email }}
+
           from: ${{ secrets.MAIL_USERNAME }}
 
           body: |
             Hello Mallesh,
 
             Selenium Cross-Browser Regression Results
+
+            ----------------------------------------
+            EXECUTION SUMMARY
+            ----------------------------------------
 
             Overall Status:
             ${{ steps.email_status.outputs.status }}
@@ -207,10 +286,10 @@ jobs:
             Environment:
             ${{ inputs.environment || 'qa' }}
 
-            Browsers Executed:
-            - Chrome
-            - Firefox
-            - Edge
+            Browsers Included:
+            - Google Chrome
+            - Mozilla Firefox
+            - Microsoft Edge
 
             Matrix Job Result:
             ${{ needs.cross-browser-tests.result }}
@@ -221,12 +300,24 @@ jobs:
             Run Number:
             ${{ github.run_number }}
 
-            Execution URL:
-            https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}
+            Trigger:
+            ${{ github.event_name }}
 
-            Please open the execution URL to review
-            individual browser results, TestNG reports,
-            Extent Reports and screenshots.
+            ----------------------------------------
+            EXECUTION REPORT
+            ----------------------------------------
+
+            GitHub Actions URL:
+            ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+            Please open the execution URL to review:
+
+            - Individual browser execution results
+            - TestNG reports
+            - Extent Reports
+            - Failure screenshots
+
+            ----------------------------------------
 
             Regards,
             Selenium Automation Framework
