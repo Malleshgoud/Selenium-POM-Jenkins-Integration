@@ -1,3 +1,4 @@
+
 name: Selenium Docker Grid Tests
 
 on:
@@ -23,20 +24,23 @@ on:
         required: true
 
       notification_email:
-          description: Email address to receive test results
-          required: false
-          type: string
-          default: 'malleshgoud1020@gmail.com'
-
-  #push:
-    #branches:
-      #- main
+        description: Email address to receive test results
+        required: false
+        type: string
+        default: 'malleshgoud1020@gmail.com'
 
 permissions:
   contents: read
 
 jobs:
+
+  # ============================================
+  # JOB 1: SELENIUM DOCKER TEST EXECUTION
+  # ============================================
+
   selenium-tests:
+
+    name: Selenium Framework Execution
 
     runs-on: ubuntu-latest
 
@@ -48,16 +52,12 @@ jobs:
 
     steps:
 
-      # ============================================
       # STEP 1: CHECKOUT CODE
-      # ============================================
 
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      # ============================================
       # STEP 2: VERIFY DOCKER
-      # ============================================
 
       - name: Verify Docker Compose
         run: |
@@ -65,9 +65,7 @@ jobs:
           docker compose version
           docker info
 
-      # ============================================
       # STEP 3: PREPARE REPORT DIRECTORIES
-      # ============================================
 
       - name: Prepare report directories
         run: |
@@ -76,17 +74,13 @@ jobs:
           mkdir -p jenkins-test-results
           mkdir -p logs
 
-      # ============================================
       # STEP 4: BUILD AUTOMATION IMAGE
-      # ============================================
 
       - name: Build automation image
         run: |
           docker compose build selenium-tests
 
-      # ============================================
       # STEP 5: START SELECTED SELENIUM GRID
-      # ============================================
 
       - name: Start selected Selenium Grid
         run: |
@@ -95,17 +89,13 @@ jobs:
 
           docker compose up -d --wait "$TEST_BROWSER"
 
-      # ============================================
       # STEP 6: EXECUTE SELENIUM TESTS
-      # ============================================
 
       - name: Run Selenium tests
         run: |
           docker compose run --rm selenium-tests
 
-      # ============================================
       # STEP 7: VERIFY TESTNG REPORTS
-      # ============================================
 
       - name: Verify TestNG Reports
         if: always()
@@ -118,9 +108,7 @@ jobs:
             echo "TestNG report directory does not exist"
           fi
 
-      # ============================================
       # STEP 8: FIX REPORT FILE PERMISSIONS
-      # ============================================
 
       - name: Fix report file permissions
         if: always()
@@ -138,9 +126,7 @@ jobs:
 
           echo "Report permissions fixed"
 
-      # ============================================
       # STEP 9: UPLOAD REPORTS AND SCREENSHOTS
-      # ============================================
 
       - name: Upload test reports and screenshots
         if: always()
@@ -153,22 +139,22 @@ jobs:
             jenkins-test-results/
             reports/
             screenshots/
+            logs/
 
           if-no-files-found: warn
 
           retention-days: 14
 
-      # ============================================
       # STEP 10: DOCKER CLEANUP
-      # ============================================
 
       - name: Docker cleanup
         if: always()
         run: |
           docker compose down --remove-orphans
 
+
   # ============================================
-  # EMAIL NOTIFICATION JOB
+  # JOB 2: EMAIL NOTIFICATION
   # ============================================
 
   notify-results:
@@ -176,9 +162,9 @@ jobs:
     name: Selenium Regression Email Notification
 
     needs:
-      - cross-browser-tests
+      - selenium-tests
 
-    if: ${{ always() }}
+    if: always()
 
     runs-on: ubuntu-latest
 
@@ -191,26 +177,26 @@ jobs:
         shell: bash
 
         env:
-          MATRIX_RESULT: ${{ needs.cross-browser-tests.result }}
+          TEST_RESULT: ${{ needs.selenium-tests.result }}
 
         run: |
-          if [ "$MATRIX_RESULT" = "success" ]; then
 
-            echo "subject=PASSED - Selenium Cross-Browser Regression" >> "$GITHUB_OUTPUT"
+          if [ "$TEST_RESULT" = "success" ]; then
+
+            echo "subject=PASSED - Selenium Docker Tests" >> "$GITHUB_OUTPUT"
             echo "status=PASSED" >> "$GITHUB_OUTPUT"
 
-          elif [ "$MATRIX_RESULT" = "failure" ]; then
+          elif [ "$TEST_RESULT" = "failure" ]; then
 
-            echo "subject=FAILED - Selenium Cross-Browser Regression" >> "$GITHUB_OUTPUT"
+            echo "subject=FAILED - Selenium Docker Tests" >> "$GITHUB_OUTPUT"
             echo "status=FAILED" >> "$GITHUB_OUTPUT"
 
           else
 
-            echo "subject=INCOMPLETE - Selenium Cross-Browser Regression" >> "$GITHUB_OUTPUT"
+            echo "subject=INCOMPLETE - Selenium Docker Tests" >> "$GITHUB_OUTPUT"
             echo "status=INCOMPLETE" >> "$GITHUB_OUTPUT"
 
           fi
-
 
       # STEP 12: VALIDATE DYNAMIC EMAIL RECIPIENT
 
@@ -224,22 +210,30 @@ jobs:
           EVENT_NAME: ${{ github.event_name }}
 
         run: |
+
           echo "Workflow trigger: $EVENT_NAME"
 
           if [ "$EVENT_NAME" = "workflow_dispatch" ] && [ -n "$INPUT_EMAIL" ]; then
+
             EMAIL="$INPUT_EMAIL"
             echo "Recipient source: Manual workflow input"
+
           else
+
             EMAIL="$DEFAULT_EMAIL"
             echo "Recipient source: Default GitHub Secret"
+
           fi
 
           if [[ ! "$EMAIL" =~ ^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$ ]]; then
+
             echo "::error::Invalid notification email address"
             exit 1
+
           fi
 
           echo "::add-mask::$EMAIL"
+
           echo "email=$EMAIL" >> "$GITHUB_OUTPUT"
 
           echo "Email recipient selected successfully"
@@ -266,9 +260,10 @@ jobs:
           from: ${{ secrets.MAIL_USERNAME }}
 
           body: |
+
             Hello Mallesh,
 
-            Selenium Cross-Browser Regression Results
+            Selenium Docker Regression Results
 
             ----------------------------------------
             EXECUTION SUMMARY
@@ -283,13 +278,11 @@ jobs:
             Environment:
             ${{ inputs.environment || 'qa' }}
 
-            Browsers Included:
-            - Google Chrome
-            - Mozilla Firefox
-            - Microsoft Edge
+            Selected Browser:
+            ${{ inputs.browser || 'chrome' }}
 
-            Matrix Job Result:
-            ${{ needs.cross-browser-tests.result }}
+            Test Job Result:
+            ${{ needs.selenium-tests.result }}
 
             Branch:
             ${{ github.ref_name }}
@@ -309,12 +302,13 @@ jobs:
 
             Please open the execution URL to review:
 
-            - Individual browser execution results
-            - TestNG reports
+            - TestNG XML reports
             - Extent Reports
             - Failure screenshots
+            - Execution logs
 
             ----------------------------------------
 
             Regards,
+            Mallesh
             Selenium Automation Framework
